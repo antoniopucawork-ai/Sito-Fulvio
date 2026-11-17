@@ -1,3 +1,9 @@
+import {
+  getTimeInterval,
+  intervalsOverlap,
+  MICROSECONDS_PER_MINUTE,
+  timeToMicroseconds,
+} from "../../../netlify/functions/_lib/bookingTime.mjs";
 import { Clock3, CheckCircle2, XCircle, Video, MapPin, Building2 } from "lucide-react";
 
 // ==========================================
@@ -105,43 +111,24 @@ export const getTypeConfig = (type) => {
 // ==========================================
 
 export const timeToMinutes = (time) => {
-  if (!time || typeof time !== "string") {
-    return null;
-  }
-
-  const [hours, minutes] = time.split(":").map(Number);
-
-  if (
-    !Number.isInteger(hours) ||
-    !Number.isInteger(minutes) ||
-    hours < 0 ||
-    hours > 23 ||
-    minutes < 0 ||
-    minutes > 59
-  ) {
-    return null;
-  }
-
-  return hours * 60 + minutes;
+  const microseconds = timeToMicroseconds(time);
+  return Number.isFinite(microseconds) ? microseconds / MICROSECONDS_PER_MINUTE : null;
 };
 
 const TRAVEL_BUFFER_MINUTES = 90;
 
 const getEffectiveInterval = (booking) => {
-  const start = timeToMinutes(booking.appointment_time);
+  const start = timeToMicroseconds(booking.appointment_time);
   const duration = Number(booking.duration_minutes);
 
-  if (start === null || !Number.isFinite(duration) || duration <= 0) {
+  if (!Number.isFinite(start) || !Number.isFinite(duration) || duration <= 0) {
     return null;
   }
 
   const buffer =
     booking.appointment_type === "azienda" ? TRAVEL_BUFFER_MINUTES : 0;
 
-  return {
-    start: start - buffer,
-    end: start + duration + buffer,
-  };
+  return getTimeInterval(start, duration, buffer);
 };
 
 export const findBookingConflict = (booking, bookings) => {
@@ -168,7 +155,7 @@ export const findBookingConflict = (booking, bookings) => {
       if (!occupied) return false;
 
       // Intervalli a contatto sono consecutivi, senza sovrapposizione.
-      return requested.start < occupied.end && requested.end > occupied.start;
+      return intervalsOverlap(requested, occupied);
     }) ?? null
   );
 };

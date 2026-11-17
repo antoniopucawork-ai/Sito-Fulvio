@@ -21,6 +21,8 @@ import {
 // CONFIGURAZIONE
 // ==========================================
 
+const MAX_BODY_SIZE = 10_000;
+
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -350,7 +352,22 @@ export default async function handler(request) {
     // 6. VALIDAZIONE INPUT
     // ======================================
 
-    const body = await request.json().catch(() => null);
+    const contentLength = Number(request.headers.get("content-length"));
+    if (Number.isFinite(contentLength) && contentLength > MAX_BODY_SIZE) {
+      return json({ success: false, message: "Richiesta troppo grande." }, 413);
+    }
+
+    const rawBody = await request.text();
+    if (Buffer.byteLength(rawBody, "utf8") > MAX_BODY_SIZE) {
+      return json({ success: false, message: "Richiesta troppo grande." }, 413);
+    }
+
+    let body;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return json({ success: false, message: "Dati JSON non validi." }, 400);
+    }
 
     const bookingId = body?.bookingId;
     const proposedDate = body?.proposedDate;
@@ -390,6 +407,10 @@ export default async function handler(request) {
         "appointment_date",
         "appointment_time",
         "proposal_status",
+        "proposed_date",
+        "proposed_time",
+        "proposal_sent_at",
+        "updated_at",
       ].join(","),
     );
 
@@ -448,6 +469,7 @@ export default async function handler(request) {
     }
 
     if (
+      booking.proposal_status === "sending" ||
       booking.proposal_status === "sent" ||
       booking.proposal_status === "accepted"
     ) {
@@ -600,6 +622,14 @@ export default async function handler(request) {
     // oppure rifiutata.
     updateUrl.searchParams.set("status", "eq.pending");
 
+    // Non sovrascrive una proposta inviata o modificata dopo la lettura.
+    // updated_at permette di confrontare anche le modifiche alla nota,
+    // senza inserire testo personale nei parametri URL.
+    for (const field of ["proposal_status", "proposed_date", "proposed_time", "proposal_sent_at", "updated_at"]) {
+      const value = booking[field];
+      updateUrl.searchParams.set(field, value == null ? "is.null" : `eq.${value}`);
+    }
+
     // Restituiamo soltanto i campi necessari,
     // non tutti i dati personali del cliente.
     updateUrl.searchParams.set(
@@ -625,6 +655,7 @@ export default async function handler(request) {
         proposal_note: proposalNote.trim() || null,
         proposal_status: "draft",
         proposal_sent_at: null,
+        updated_at: new Date().toISOString(),
       }),
     });
 

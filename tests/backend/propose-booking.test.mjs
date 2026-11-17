@@ -96,7 +96,7 @@ describe("precisione dei conflitti delle proposte", () => {
     } else {
       expect(patches).toEqual([{
         proposed_date: "2030-01-08", proposed_time: requestedTime, proposal_note: null,
-        proposal_status: "draft", proposal_sent_at: null,
+        proposal_status: "draft", proposal_sent_at: null, updated_at: "2030-01-07T09:00:00.000Z",
       }]);
       expect(body.booking.status).toBe("pending");
     }
@@ -128,6 +128,43 @@ describe("precisione dei conflitti delle proposte", () => {
 });
 
 describe("protezioni esistenti preservate", () => {
+  test.each(["sending", "sent", "accepted"])("non sovrascrive una proposta %s", async (status) => {
+    booking.proposal_status = status;
+    expect((await handler(request())).status).toBe(409);
+    expect(patches).toEqual([]);
+  });
+
+  test("salvataggio condizionato alla proposta letta; una modifica concorrente restituisce 409", async () => {
+    booking.proposal_status = "draft";
+    booking.proposed_date = "2030-01-08";
+    booking.proposed_time = "11:00:00";
+    booking.updated_at = "2030-01-07T08:00:00Z";
+    booking.proposal_sent_at = null;
+    const originalMock = fetchMock.getMockImplementation();
+    let updateUrl;
+    fetchMock.mockImplementation(async (input, options = {}) => {
+      if (options.method === "PATCH") {
+        updateUrl = new URL(input);
+        return Response.json([]);
+      }
+      return originalMock(input, options);
+    });
+    const response = await handler(request());
+    expect(response.status).toBe(409);
+    expect(updateUrl.searchParams.get("proposal_status")).toBe("eq.draft");
+    expect(updateUrl.searchParams.get("proposed_date")).toBe("eq.2030-01-08");
+    expect(updateUrl.searchParams.get("proposed_time")).toBe("eq.11:00:00");
+    expect(updateUrl.searchParams.get("updated_at")).toBe("eq.2030-01-07T08:00:00Z");
+    expect(updateUrl.searchParams.get("proposal_sent_at")).toBe("is.null");
+  });
+
+  test("una richiesta troppo grande viene respinta prima di leggere bookings", async () => {
+    const response = await handler(request({ proposalNote: "x".repeat(12_000) }));
+    expect(response.status).toBe(413);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(patches).toEqual([]);
+  });
+
   test.each([
     null,
     "",
@@ -185,7 +222,7 @@ describe("protezioni esistenti preservate", () => {
     expect(fetchMock).toHaveBeenCalledTimes(5);
     expect(patches).toEqual([{
       proposed_date: "2030-01-08", proposed_time: "10:00", proposal_note: null,
-      proposal_status: "draft", proposal_sent_at: null,
+      proposal_status: "draft", proposal_sent_at: null, updated_at: "2030-01-07T09:00:00.000Z",
     }]);
     expect(body.booking.status).toBe("pending");
   });

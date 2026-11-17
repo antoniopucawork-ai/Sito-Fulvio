@@ -78,6 +78,33 @@ const BookingAdminPage = () => {
 
   const updatingRef = useRef(false);
 
+  // Ogni cambio di sessione invalida le risposte asincrone precedenti.
+  const accessVersionRef = useRef(0);
+  const authorizedUserRef = useRef(null);
+
+  const clearAdminAccess = useCallback(() => {
+    authorizedUserRef.current = null;
+    setIsAdmin(false);
+    setBookings([]);
+    setBookingsLoading(false);
+    setBookingsError("");
+    setBookingActionError("");
+    setBookingActionSuccess("");
+    setUpdatingBookingId(null);
+  }, []);
+
+  const isCurrentAccess = useCallback((version, userId) => (
+    accessVersionRef.current === version &&
+    authorizedUserRef.current === userId && userId !== null
+  ), []);
+
+  const denyAccess = useCallback((accessMessage) => {
+    accessVersionRef.current += 1;
+    clearAdminAccess();
+    setCheckingSession(false);
+    setMessage(accessMessage);
+  }, [clearAdminAccess]);
+
   // ==========================================
   // VERIFICA PERMESSI AMMINISTRATORE
   // ==========================================
@@ -108,74 +135,95 @@ const BookingAdminPage = () => {
 
   useEffect(() => {
     let active = true;
+    let timer;
 
-    const initialize = async () => {
+    const checkAccess = async (version, expectedUserId) => {
+      const current = () => active && accessVersionRef.current === version;
+
       try {
-        const {
-          data: { user },
-          error,
-        } = await supabase.auth.getUser();
+        const { data: { user }, error } = await supabase.auth.getUser();
+        if (!current()) return;
+        if (error) throw error;
 
-        if (error) {
-          throw error;
+        if (!user || (expectedUserId && user.id !== expectedUserId)) {
+          setMessage("");
+          return;
         }
 
         const authorized = await verifyAdmin(user);
+        if (!current()) return;
 
-        if (!active) return;
-
-        setIsAdmin(authorized);
-
-        if (user && !authorized) {
+        if (authorized) {
+          authorizedUserRef.current = user.id;
+          setIsAdmin(true);
+          setMessage("");
+        } else {
           setMessage("Non hai i permessi per accedere a quest'area.");
         }
-      } catch (error) {
-        console.error("Errore inizializzazione sessione:", error);
-
-        if (active) {
-          setMessage("Impossibile verificare la sessione.");
-
-          setIsAdmin(false);
-        }
+      } catch {
+        if (current()) setMessage("Impossibile verificare la sessione.");
       } finally {
-        if (active) {
-          setCheckingSession(false);
-        }
+        if (current()) setCheckingSession(false);
       }
     };
 
-    void initialize();
+    const scheduleCheck = (expectedUserId) => {
+      const version = ++accessVersionRef.current;
+      clearAdminAccess();
+      setCheckingSession(true);
+      window.clearTimeout(timer);
+      // Le chiamate Auth restano fuori dal callback sincrono di Supabase.
+      timer = window.setTimeout(() => {
+        void checkAccess(version, expectedUserId);
+      }, 0);
+    };
 
-    // ==========================================
-    // ASCOLTO CAMBIAMENTI AUTENTICAZIONE
-    // ==========================================
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
-
       if (!session) {
-        setIsAdmin(false);
-
-        setBookings([]);
-
-        setBookingsError("");
-
-        setBookingActionError("");
-
-        setBookingActionSuccess("");
-
-        setCheckingSession(false);
+        window.clearTimeout(timer);
+        denyAccess("");
+        return;
       }
+      scheduleCheck(session.user.id);
     });
+
+    timer = window.setTimeout(() => scheduleCheck(), 0);
 
     return () => {
       active = false;
-
+      accessVersionRef.current += 1;
+      authorizedUserRef.current = null;
+      window.clearTimeout(timer);
       subscription.unsubscribe();
     };
-  }, [verifyAdmin]);
+  }, [verifyAdmin, clearAdminAccess, denyAccess]);
+
+  // Controllo fresco prima di letture e comandi. Le policy DB restano obbligatorie.
+  const requireAdmin = useCallback(async () => {
+    const version = accessVersionRef.current;
+    const userId = authorizedUserRef.current;
+    const current = () => isCurrentAccess(version, userId);
+
+    if (!current()) throw new Error("Accesso amministrativo non disponibile.");
+
+    try {
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (!current()) throw new Error("La sessione è cambiata.");
+      if (error || !user || user.id !== userId) {
+        throw new Error("Sessione scaduta. Effettua nuovamente l'accesso.");
+      }
+      const authorized = await verifyAdmin(user);
+      if (!current()) throw new Error("La sessione è cambiata.");
+      if (!authorized) throw new Error("Non hai i permessi per accedere a quest'area.");
+      return user;
+    } catch (error) {
+      if (current()) {
+        denyAccess(error instanceof Error ? error.message : "Impossibile verificare i permessi.");
+      }
+      throw error;
+    }
+  }, [verifyAdmin, isCurrentAccess, denyAccess]);
 
   // ==========================================
   // LOGIN AMMINISTRATORE
@@ -191,7 +239,7 @@ const BookingAdminPage = () => {
     setMessage("");
 
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
@@ -202,21 +250,8 @@ const BookingAdminPage = () => {
         return;
       }
 
-      const authorized = await verifyAdmin(data.user);
-
-      if (!authorized) {
-        await supabase.auth.signOut();
-
-        setMessage("Non hai i permessi per accedere a quest'area.");
-
-        return;
-      }
-
-      setIsAdmin(true);
-
+      // SIGNED_IN avvia la verifica del ruolo; il login da solo non apre la dashboard.
       setPassword("");
-
-      setMessage("");
     } catch (error) {
       console.error("Errore durante il login:", error);
 
@@ -231,11 +266,18 @@ const BookingAdminPage = () => {
   // ==========================================
 
   const loadBookings = useCallback(async () => {
+    const version = accessVersionRef.current;
+    const userId = authorizedUserRef.current;
+    const current = () => isCurrentAccess(version, userId);
+    if (!current()) return false;
+
     setBookingsLoading(true);
 
     setBookingsError("");
 
     try {
+      await requireAdmin();
+      if (!current()) return false;
       const { data, error } = await supabase
         .from("bookings")
         .select(BOOKING_FIELDS)
@@ -243,23 +285,23 @@ const BookingAdminPage = () => {
           ascending: false,
         });
 
-      if (error) {
-        throw error;
-      }
+      if (!current()) return false;
+      if (error) throw error;
 
       setBookings(data ?? []);
 
       return true;
     } catch (error) {
+      if (!current()) return false;
       console.error("Errore caricamento prenotazioni:", error);
 
       setBookingsError("Impossibile caricare le prenotazioni. Riprova.");
 
       return false;
     } finally {
-      setBookingsLoading(false);
+      if (current()) setBookingsLoading(false);
     }
-  }, []);
+  }, [requireAdmin, isCurrentAccess]);
 
   // ==========================================
   // CARICAMENTO AUTOMATICO
@@ -304,6 +346,11 @@ const BookingAdminPage = () => {
       return false;
     }
 
+    const version = accessVersionRef.current;
+    const userId = authorizedUserRef.current;
+    const current = () => isCurrentAccess(version, userId);
+    if (!current()) return false;
+
     updatingRef.current = true;
 
     setUpdatingBookingId(bookingId);
@@ -313,28 +360,8 @@ const BookingAdminPage = () => {
     setBookingActionSuccess("");
 
     try {
-      // ======================================
-      // 1. VERIFICA UTENTE
-      // ======================================
-
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
-
-      if (userError || !user) {
-        throw new Error("Sessione scaduta. Effettua nuovamente l'accesso.");
-      }
-
-      // ======================================
-      // 2. VERIFICA AMMINISTRATORE
-      // ======================================
-
-      const authorized = await verifyAdmin(user);
-
-      if (!authorized) {
-        throw new Error("Non hai i permessi per modificare le prenotazioni.");
-      }
+      const user = await requireAdmin();
+      if (!current()) return false;
 
       // ======================================
       // 3. PREPARAZIONE AGGIORNAMENTO
@@ -363,6 +390,8 @@ const BookingAdminPage = () => {
         .eq("status", "pending")
         .select("id, status")
         .maybeSingle();
+
+      if (!current()) return false;
 
       // ======================================
       // 5. GESTIONE ERRORI DATABASE
@@ -429,6 +458,7 @@ const BookingAdminPage = () => {
 
       return true;
     } catch (error) {
+      if (!current()) return false;
       console.error("Errore aggiornamento prenotazione:", error);
 
       setBookingActionError(
@@ -441,7 +471,7 @@ const BookingAdminPage = () => {
     } finally {
       updatingRef.current = false;
 
-      setUpdatingBookingId(null);
+      if (current()) setUpdatingBookingId(null);
     }
   };
   // ==========================================
@@ -463,6 +493,11 @@ const BookingAdminPage = () => {
       return false;
     }
 
+    const version = accessVersionRef.current;
+    const userId = authorizedUserRef.current;
+    const current = () => isCurrentAccess(version, userId);
+    if (!current()) return false;
+
     updatingRef.current = true;
 
     setUpdatingBookingId(bookingId);
@@ -470,13 +505,16 @@ const BookingAdminPage = () => {
     setBookingActionSuccess("");
 
     try {
+      const user = await requireAdmin();
+      if (!current()) return false;
       // Recupera la sessione corrente.
       const {
         data: { session },
         error: sessionError,
       } = await supabase.auth.getSession();
 
-      if (sessionError || !session?.access_token) {
+      if (!current()) return false;
+      if (sessionError || !session?.access_token || session.user?.id !== user.id) {
         throw new Error("Sessione scaduta. Effettua nuovamente l'accesso.");
       }
 
@@ -497,6 +535,7 @@ const BookingAdminPage = () => {
 
       const result = await response.json().catch(() => null);
 
+      if (!current()) return false;
       if (!response.ok || !result?.success) {
         throw new Error(result?.message || "Impossibile salvare la proposta.");
       }
@@ -504,6 +543,7 @@ const BookingAdminPage = () => {
       // Ricarica i dati aggiornati da Supabase.
       const refreshed = await loadBookings();
 
+      if (!current()) return false;
       if (!refreshed) {
         throw new Error(
           "Proposta salvata, ma non è stato possibile aggiornare l'elenco. Premi Aggiorna.",
@@ -516,6 +556,7 @@ const BookingAdminPage = () => {
 
       return true;
     } catch (error) {
+      if (!current()) return false;
       console.error("Errore salvataggio proposta:", error);
 
       setBookingActionError(
@@ -527,7 +568,7 @@ const BookingAdminPage = () => {
       return false;
     } finally {
       updatingRef.current = false;
-      setUpdatingBookingId(null);
+      if (current()) setUpdatingBookingId(null);
     }
   };
   // ==========================================
@@ -547,34 +588,16 @@ const BookingAdminPage = () => {
   // ==========================================
 
   const handleLogout = async () => {
-    setMessage("");
+    // Revoca subito l'accesso UI, anche se la richiesta di logout è lenta.
+    denyAccess("");
+    setEmail("");
+    setPassword("");
 
     try {
       const { error } = await supabase.auth.signOut();
-
-      if (error) {
-        throw error;
-      }
-
-      setIsAdmin(false);
-
-      setBookings([]);
-
-      setBookingsError("");
-
-      setBookingActionError("");
-
-      setBookingActionSuccess("");
-
-      setUpdatingBookingId(null);
-
-      setEmail("");
-
-      setPassword("");
-    } catch (error) {
-      console.error("Errore logout:", error);
-
-      setBookingActionError("Impossibile disconnettersi. Riprova.");
+      if (error) throw error;
+    } catch {
+      setMessage("Impossibile completare la disconnessione. Riprova prima di lasciare il dispositivo.");
     }
   };
 

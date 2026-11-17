@@ -1,3 +1,4 @@
+import { precisionCases } from "../../../tests/backend/fixtures/timePrecisionCases.mjs";
 import { describe, expect, test } from "vitest";
 import { findBookingConflict } from "./adminBookingUtils.js";
 
@@ -108,5 +109,14 @@ describe("selezione degli appuntamenti che occupano disponibilità", () => {
 
     expect(findBookingConflict({ ...requested, ...invalidFields }, [other])).toBeNull();
     expect(findBookingConflict(requested, [{ ...other, ...invalidFields }])).toBeNull();
+  });
+});
+
+// Stesse attese indipendenti già usate per disponibilità e proposte backend.
+describe("precisione degli orari PostgreSQL nella dashboard", () => {
+  test.each(precisionCases)("$label", ({ confirmedType, confirmedTime, duration, requestedType, requestedTime, conflict }) => {
+    const confirmed = makeBooking({ appointment_type: confirmedType, appointment_time: confirmedTime, duration_minutes: duration });
+    const requested = makeBooking({ id: 2, status: "pending", appointment_type: requestedType, appointment_time: requestedTime, duration_minutes: requestedType === "video" ? 30 : 60 });
+    expect(findBookingConflict(requested, [confirmed])).toBe(conflict ? confirmed : null);
   });
 });
