@@ -1,29 +1,45 @@
 # Collaudo di sicurezza isolato
 
-## Risultati di questa sessione
+## Ambiente locale isolato
 
-Il solo harness è provato con servizi simulati. Nessun test HTTP/SQL del database è stato eseguito: Docker/Podman e psql non sono disponibili nel PATH, nessuna risposta sulle porte locali 54321/54322/5432, supabase status non trova un engine locale funzionante. Il controllo status è stato ripetuto fuori dal sandbox senza mostrare configurazioni o chiavi. Non sono stati installati runtime o dipendenze.
+Il progetto Compose in `tests/security/local/compose.yaml` comprende i servizi necessari alle prove API e SQL: PostgreSQL, Auth, PostgREST, Kong e Mailpit. Usa le versioni già disponibili dal precedente ambiente CLI. L'immagine PostgreSQL e Auth inizializzano gli oggetti nativi. Lo script locale assegna credenziali sintetiche a due ruoli nativi e non crea oggetti applicativi.
 
-Non confondere skip con pass e non usare il progetto remoto per far passare i test.
+Kong e la UI Mailpit pubblicano soltanto `127.0.0.1:55421` e `127.0.0.1:55424`. PostgreSQL, Auth, PostgREST e SMTP non hanno porte host. La rete di servizio è interna. Una seconda rete collega solo Kong e Mailpit per permettere a Docker Desktop di pubblicare le due porte su loopback. Auth usa Mailpit come unico SMTP. Lo stack non incorpora Studio, Storage, Realtime o Edge Runtime. Le prove di integrazione di Netlify e Turnstile richiedono i rispettivi mock.
 
-## Preparare il locale
+### Avvio e verifica
 
-1. Predisporre un engine container locale compatibile con Supabase CLI e il client psql. Non è richiesto un nuovo servizio a pagamento. Questa installazione non è stata eseguita dall'agente.
-2. Creare una directory NUOVA per il collaudo e inizializzare un progetto CLI locale separato. Non copiare .env.local, .temp, .netlify, chiavi o dati del progetto collegato alla produzione. Non eseguire link, db push, migration repair o db reset sul repository originale.
-3. Avviare soltanto lo stack locale; controllare che tutti gli URL usati siano loopback. Auth/email locali devono usare solo utenti sintetici e intercettazione email locale, senza webhook/provider reali.
-4. Caricare una baseline fedele già revisionata: tabelle (tipi/default/NOT NULL), grant per colonna, RLS/policy, vincoli e funzioni/trigger. Manca ancora nel repository una baseline eseguibile completa. Lo snapshot docs/database/snapshots/2026-11-16-booking-functions.sql conserva soltanto le cinque funzioni reali ricevute, con ACL in commento: NON ricrea tabelle, privilegi e policy. Non inventare questi oggetti e non trattare lo snapshot come migrazione completa.
-5. Le candidate docs/database/proposals non vanno applicate al remoto. Per il test SQL --candidate il runner le include nella sola transazione locale annullata.
-
-Esempio di avvio, solo dopo aver predisposto l'engine, senza collegamento remoto:
+Dalla radice del repository, con Docker Desktop locale su socket Unix:
 
 ```sh
-task_security_dir=$(mktemp -d /private/tmp/fulvio-security.XXXXXX)
-cd "$task_security_dir"
-"/Users/antoniopuca/Documents/SITI CLIENTI/Sito-Fulvio/node_modules/.bin/supabase" init
-"/Users/antoniopuca/Documents/SITI CLIENTI/Sito-Fulvio/node_modules/.bin/supabase" start
+task_security_runtime=$(node tests/security/local/prepare.mjs)
+task_security_compose() {
+  docker compose --env-file "$task_security_runtime/compose.env" \
+    -f tests/security/local/compose.yaml "$@"
+}
+task_security_compose up -d --wait --wait-timeout 85 --pull never
+node tests/security/local/verify.mjs "$task_security_runtime/compose.env"
 ```
 
-Gli output CLI possono contenere chiavi LOCALI: non incollarli nella chat. Le configurazioni richieste sotto vanno caricate nella sessione privata locale, senza valori nei comandi condivisi, nei log o nel repository.
+`prepare.mjs` genera un progetto Compose distinto e credenziali sintetiche nella directory temporanea privata. Conservare il suo percorso per riavviare lo stesso progetto o fermarlo. Usare una sessione senza variabili Compose o Docker che cambino progetto, file, profili o contesto. Evitare `docker compose config` e `docker inspect` senza filtri nei log condivisi: mostrano anche valori sensibili.
+
+`verify.mjs` verifica i container effettivi, i mapping, gli accessi TCP sulle interfacce del Mac e quattro risposte HTTP. Eseguire la verifica a ogni avvio, prima di caricare la baseline o abilitare i test. In caso di errore di isolamento, fermare subito il progetto con `task_security_compose stop`. Il precedente `supabase start --network-id` aveva pubblicato porte wildcard su questo host.
+
+Per il client PostgreSQL nativo e una verifica di catalogo senza dati:
+
+```sh
+task_security_compose exec -T db psql --version
+task_security_compose exec -T db psql -X --no-password -U postgres -d postgres \
+  --set=ON_ERROR_STOP=1 \
+  --command="SELECT to_regclass('auth.users'), to_regclass('auth.sessions')"
+```
+
+Questo comando serve ai controlli preliminari. Il runner SQL descritto sotto conserva la validazione della destinazione loopback e richiede ancora un adattamento verificato per il client in Docker. Non pubblicare PostgreSQL per aggirare questo passaggio.
+
+### Baseline e chiusura
+
+Preparare la baseline dagli export originali del catalogo, con tabelle, tipi, default, vincoli, policy, trigger, ACL a livello di oggetto e di colonna, ruoli e definizioni delle funzioni. Lo snapshot in `docs/database/snapshots/2026-11-16-booking-functions.sql` contiene cinque funzioni e annotazioni ACL. La baseline completa deve rimanere separata dalle migrazioni automatiche e va caricata solo dopo la verifica dello stack. Usare esclusivamente fixture sintetiche e nessuna configurazione del progetto di produzione.
+
+Al termine eseguire `task_security_compose stop`. Il volume del database resta disponibile per un avvio successivo con gli stessi file temporanei. I volumi del precedente ambiente Supabase CLI rimangono separati.
 
 ## A. Regressioni SQL delle RPC e degli INSERT
 
