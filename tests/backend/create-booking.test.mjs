@@ -17,6 +17,7 @@ const request = (data = payload()) => new Request("https://app.example.invalid/c
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2030-01-07T09:00:00Z"));
+  vi.stubEnv("BOOKING_SUBMISSION_ENABLED", "true");
   vi.stubEnv("SUPABASE_URL", "https://supabase.example.invalid");
   vi.stubEnv("BOOKING_INTERNAL_SECRET", "internal-test-placeholder");
   notification.mockReset().mockResolvedValue(true);
@@ -35,6 +36,13 @@ describe("creazione: confine Netlify con Edge e email simulati", () => {
       expect(notification).not.toHaveBeenCalled();
     },
   );
+  test.each([undefined, "false", "TRUE"])("blocca POST diretto con flag %s", async (flag) => {
+    vi.stubEnv("BOOKING_SUBMISSION_ENABLED", flag);
+    expect((await handler(request())).status).toBe(503);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(notification).not.toHaveBeenCalled();
+  });
+
   test("rifiuta GET senza chiamate esterne", async () => {
     expect((await handler(new Request("https://app.example.invalid/create-booking"))).status).toBe(405);
     expect(fetchMock).not.toHaveBeenCalled();

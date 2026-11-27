@@ -1,12 +1,14 @@
 -- Candidata. Eseguire in una transazione dopo verifica Auth e privilegi del proprietario.
 DO $preflight$
 BEGIN
-  IF current_user <> 'postgres'
-     OR NOT pg_has_role(current_user, 'postgres', 'USAGE')
+  IF current_setting('server_version_num')::integer < 160000
+     OR current_user <> 'postgres'
+     OR row_security_active('auth.sessions')
+     OR row_security_active('public.admin_users')
      OR NOT has_column_privilege(current_user, 'auth.sessions', 'id', 'SELECT')
      OR NOT has_column_privilege(current_user, 'auth.sessions', 'user_id', 'SELECT')
      OR NOT has_column_privilege(current_user, 'auth.sessions', 'not_after', 'SELECT') THEN
-    RAISE EXCEPTION 'Proprietario o privilegi Auth diversi dal contratto atteso';
+    RAISE EXCEPTION 'Versione, accesso RLS o privilegi Auth diversi dal contratto atteso';
   END IF;
 END;
 $preflight$;

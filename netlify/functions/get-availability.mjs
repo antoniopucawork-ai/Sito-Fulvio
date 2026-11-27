@@ -1,3 +1,4 @@
+import { supabaseServiceHeaders } from "./_lib/supabaseServiceHeaders.mjs";
 import {
   getItalianDateTime,
   getTimeInterval,
@@ -249,10 +250,8 @@ export default async function handler(request) {
     endpoint.searchParams.set("status", "eq.confirmed");
 
     const response = await fetch(endpoint, {
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-      },
+      headers: supabaseServiceHeaders(serviceKey),
+      redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
 

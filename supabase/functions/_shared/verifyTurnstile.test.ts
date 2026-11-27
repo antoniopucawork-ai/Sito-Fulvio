@@ -10,6 +10,7 @@ const withMocks = async (
   response: () => Promise<Response> = () =>
     Promise.reject(new Error("HTTP non predisposto")),
   secret: string | null = "turnstile-test-placeholder",
+  hostname?: string,
 ) => {
   const originalFetch = globalThis.fetch;
   const originalEnvGet = Deno.env.get;
@@ -18,7 +19,7 @@ const withMocks = async (
 
   try {
     Deno.env.get = (name: string) =>
-      name === "TURNSTILE_SECRET_KEY" ? secret ?? undefined : undefined;
+      name === "TURNSTILE_SECRET_KEY" ? secret ?? undefined : hostname;
     console.error = () => {};
     globalThis.fetch = (input, options) => {
       calls.count += 1;
@@ -117,3 +118,22 @@ for (
       );
     }, response));
 }
+
+Deno.test("Turnstile accetta il successo sul solo hostname di preproduzione configurato", () =>
+  withMocks(
+    async () => assert(await verifyTurnstile("token-test"), "Hostname staging rifiutato"),
+    () => Promise.resolve(Response.json({ success: true, hostname: "fulvio-stage.netlify.app" })),
+    undefined,
+    "fulvio-stage.netlify.app",
+  ));
+
+Deno.test("Turnstile rifiuta il successo dummy anche se il relativo hostname è configurato", () =>
+  withMocks(
+    async (calls) => {
+      assert(!(await verifyTurnstile("token-test")), "Hostname dummy accettato");
+      assert(calls.count === 0, "Configurazione dummy inoltrata al provider");
+    },
+    undefined,
+    undefined,
+    "example.com",
+  ));

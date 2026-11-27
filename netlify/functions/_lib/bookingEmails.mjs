@@ -1,11 +1,18 @@
+import { isResendTestRecipient } from "./resendTestRecipient.mjs";
+
 const RESEND_API_URL = "https://api.resend.com/emails";
 
 export const sendNewBookingNotification = async (booking, bookingId) => {
+  const mode = process.env.BOOKING_NOTIFICATION_EMAIL_MODE;
+  if (mode !== "test" && mode !== "live") return false;
+
   const apiKey = process.env.RESEND_API_KEY;
   const sender = process.env.BOOKING_SENDER_EMAIL;
   const recipient = process.env.BOOKING_NOTIFICATION_EMAIL;
 
-  if (!apiKey || !sender || !recipient) {
+  if (!apiKey || !sender || !recipient ||
+      (mode === "test" && !isResendTestRecipient(recipient)) ||
+      (mode === "live" && /@resend\.dev(?:>|$)/i.test(sender.trim()))) {
     console.error("Configurazione notifiche email incompleta.");
     return false;
   }
@@ -40,6 +47,7 @@ Accedi al gestionale per visualizzarla.
   try {
     const response = await fetch(RESEND_API_URL, {
       method: "POST",
+      redirect: "error",
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",

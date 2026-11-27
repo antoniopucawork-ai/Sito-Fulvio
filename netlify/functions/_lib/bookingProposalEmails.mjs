@@ -1,3 +1,5 @@
+import { isResendTestRecipient } from "./resendTestRecipient.mjs";
+
 const RESEND_API_URL = "https://api.resend.com/emails";
 
 const isValidProposalUrl = (value, mode) => {
@@ -51,6 +53,7 @@ export const sendBookingProposalEmail = async ({
     !apiKey ||
     !sender ||
     !destination ||
+    (mode === "test" && !isResendTestRecipient(destination)) ||
     typeof idempotencyKey !== "string" ||
     idempotencyKey.length === 0 ||
     idempotencyKey.length > 256 ||
@@ -127,6 +130,7 @@ export const sendBookingProposalEmail = async ({
   try {
     const response = await fetch(RESEND_API_URL, {
       method: "POST",
+      redirect: "error",
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",

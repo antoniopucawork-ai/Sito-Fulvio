@@ -1,3 +1,4 @@
+import { isSupabasePublicKey, supabaseServiceHeaders } from "./_lib/supabaseServiceHeaders.mjs";
 import { sendBookingProposal } from "./_lib/sendBookingProposal.mjs";
 import {
   getTimeInterval,
@@ -197,10 +198,10 @@ const supabaseRequest = async (url, serviceKey, options = {}) =>
   fetch(url, {
     ...options,
     headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
+      ...supabaseServiceHeaders(serviceKey),
       ...(options.headers ?? {}),
     },
+    redirect: "error",
     signal: AbortSignal.timeout(10000),
   });
 
@@ -230,8 +231,9 @@ export default async function handler(request) {
   const supabaseUrl = process.env.SUPABASE_URL;
 
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const publicKey = process.env.SUPABASE_PUBLISHABLE_KEY;
 
-  if (!supabaseUrl || !serviceKey) {
+  if (!supabaseUrl || !serviceKey || !isSupabasePublicKey(publicKey) || publicKey === serviceKey) {
     console.error("Configurazione Supabase mancante.");
 
     return json(
@@ -268,9 +270,10 @@ export default async function handler(request) {
 
     const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
       headers: {
-        apikey: serviceKey,
+        apikey: publicKey,
         Authorization: `Bearer ${token}`,
       },
+      redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
 
@@ -308,8 +311,10 @@ export default async function handler(request) {
 
     adminUrl.searchParams.set("limit", "1");
 
-    const adminResponse = await supabaseRequest(adminUrl, serviceKey, {
-      headers: { Authorization: `Bearer ${token}` },
+    const adminResponse = await fetch(adminUrl, {
+      headers: { apikey: publicKey, Authorization: `Bearer ${token}` },
+      redirect: "error",
+      signal: AbortSignal.timeout(10000),
     });
 
     if (!adminResponse.ok) {

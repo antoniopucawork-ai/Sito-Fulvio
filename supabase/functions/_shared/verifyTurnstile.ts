@@ -1,6 +1,6 @@
 const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
-const ALLOWED_HOSTNAME = "dottor-fulvio.netlify.app";
+const DEFAULT_HOSTNAME = "dottor-fulvio.netlify.app";
 
 export const verifyTurnstile = async (token: unknown): Promise<boolean> => {
   if (typeof token !== "string" || !token.trim() || token.length > 2048) {
@@ -9,8 +9,12 @@ export const verifyTurnstile = async (token: unknown): Promise<boolean> => {
 
   const secret = Deno.env.get("TURNSTILE_SECRET_KEY");
 
-  if (!secret) {
-    console.error("Secret Turnstile non configurata.");
+  const hostname = (Deno.env.get("BOOKING_TURNSTILE_HOSTNAME") ?? DEFAULT_HOSTNAME)
+    .trim().toLowerCase();
+
+  // I secret dummy restituiscono sempre example.com.
+  if (!secret || !hostname || hostname === "example.com") {
+    console.error("Configurazione Turnstile mancante o non valida.");
     return false;
   }
 
@@ -31,7 +35,7 @@ export const verifyTurnstile = async (token: unknown): Promise<boolean> => {
 
     const result = await response.json();
 
-    return result.success === true && result.hostname === ALLOWED_HOSTNAME;
+    return result.success === true && result.hostname === hostname;
   } catch {
     console.error("Verifica Turnstile non riuscita.");
     return false;

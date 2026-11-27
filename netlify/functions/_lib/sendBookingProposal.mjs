@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { sendBookingProposalEmail } from "./bookingProposalEmails.mjs";
+import { isResendTestRecipient } from "./resendTestRecipient.mjs";
 
 const reply = (status, message) => ({ status, body: { success: status === 200, message } });
 
@@ -7,7 +8,7 @@ const configuredOrigin = () => {
   const mode = process.env.BOOKING_PROPOSAL_EMAIL_MODE;
   if (!["test", "live"].includes(mode) || !process.env.RESEND_API_KEY ||
       !process.env.BOOKING_SENDER_EMAIL ||
-      (mode === "test" && !process.env.BOOKING_PROPOSAL_TEST_EMAIL)) return null;
+      (mode === "test" && !isResendTestRecipient(process.env.BOOKING_PROPOSAL_TEST_EMAIL))) return null;
   try {
     const url = new URL(process.env.BOOKING_PROPOSAL_PUBLIC_ORIGIN);
     const local = mode === "test" && url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname);

@@ -26,6 +26,10 @@ export default async function handler(request) {
     );
   }
 
+  if (process.env.BOOKING_SUBMISSION_ENABLED !== "true") {
+    return json({ success: false, message: "L'invio delle richieste è disabilitato." }, 503);
+  }
+
   // ========================================
   // 2. CONTROLLO DIMENSIONE
   // ========================================
@@ -119,6 +123,7 @@ export default async function handler(request) {
   try {
     const response = await fetch(edgeFunctionUrl, {
       method: "POST",
+      redirect: "error",
 
       headers: {
         "Content-Type": "application/json",

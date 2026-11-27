@@ -1,3 +1,4 @@
+import { supabaseServiceHeaders } from "./_lib/supabaseServiceHeaders.mjs";
 import { createHash } from "node:crypto";
 
 const MAX_BODY_BYTES = 2048;
@@ -134,9 +135,9 @@ export default async function handler(request) {
 
     const rpcResponse = await fetch(rpcUrl, {
       method: "POST",
+      redirect: "error",
       headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
+        ...supabaseServiceHeaders(serviceKey),
         "Content-Type": "application/json",
       },
       body: JSON.stringify({

@@ -24,7 +24,7 @@ globalThis.fetch = (input, options = {}) => {
   if (url.href === "https://api.resend.com/emails") {
     emailCount++;
     const message = JSON.parse(options.body);
-    assert.deepEqual(message.to, ["mock@example.invalid"]);
+    assert.deepEqual(message.to, ["delivered+fixture@resend.dev"]);
     token = message.text.match(/\/prenotazioni\/proposta#token=([a-f0-9]{64})/)?.[1];
     assert.ok(token, "Il link non contiene un frammento valido");
     return Promise.resolve(providerStatus === 200 ? Response.json({ id: "synthetic-only" }) : new Response(null, { status: providerStatus }));
@@ -36,8 +36,9 @@ globalThis.fetch = (input, options = {}) => {
 const key = env.BOOKING_TEST_SERVICE_ROLE_KEY;
 Object.assign(process.env, {
   SUPABASE_URL: base, SUPABASE_SERVICE_ROLE_KEY: key,
+  SUPABASE_PUBLISHABLE_KEY: env.BOOKING_TEST_ANON_KEY,
   BOOKING_PROPOSAL_EMAIL_MODE: "test", BOOKING_PROPOSAL_PUBLIC_ORIGIN: base,
-  BOOKING_PROPOSAL_TEST_EMAIL: "mock@example.invalid", BOOKING_SENDER_EMAIL: "sender@example.invalid",
+  BOOKING_PROPOSAL_TEST_EMAIL: "delivered+fixture@resend.dev", BOOKING_SENDER_EMAIL: "sender@example.invalid",
   RESEND_API_KEY: "synthetic-not-a-credential",
 });
 async function api(path, bearer = key, body, status = 200) {

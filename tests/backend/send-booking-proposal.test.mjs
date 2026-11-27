@@ -11,7 +11,7 @@ const prepareRpc = () => vi.fn().mockResolvedValueOnce(prepared).mockResolvedVal
 beforeEach(() => {
   vi.stubEnv("BOOKING_PROPOSAL_EMAIL_MODE", "test");
   vi.stubEnv("BOOKING_PROPOSAL_PUBLIC_ORIGIN", "http://127.0.0.1:5555");
-  vi.stubEnv("BOOKING_PROPOSAL_TEST_EMAIL", "inbox@example.invalid");
+  vi.stubEnv("BOOKING_PROPOSAL_TEST_EMAIL", "delivered+fixture@resend.dev");
   vi.stubEnv("BOOKING_SENDER_EMAIL", "sender@example.invalid");
   vi.stubEnv("RESEND_API_KEY", "synthetic-not-a-key");
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -29,7 +29,7 @@ test("sends a fragment-only token and uses only its hash in both RPC calls", asy
   const result = await sendBookingProposal(12, rpc);
   expect(result.status).toBe(200);
   const message = JSON.parse(mockFetch.mock.calls[0][1].body);
-  expect(message.to).toEqual(["inbox@example.invalid"]);
+  expect(message.to).toEqual(["delivered+fixture@resend.dev"]);
   const token = message.text.match(/\/prenotazioni\/proposta#token=([a-f0-9]{64})/)?.[1];
   expect(token).toBeDefined();
   const hash = createHash("sha256").update(token).digest("hex");
@@ -54,6 +54,13 @@ test.each([[422, "rejected_by_provider"], [503, "uncertain"]])(
 
 test("does not prepare a proposal when delivery is disabled", async () => {
   vi.stubEnv("BOOKING_PROPOSAL_EMAIL_MODE", "disabled");
+  const rpc = vi.fn();
+  expect((await sendBookingProposal(12, rpc)).status).toBe(503);
+  expect(rpc).not.toHaveBeenCalled();
+});
+
+test("does not prepare a test proposal addressed to a recipient outside the simulator", async () => {
+  vi.stubEnv("BOOKING_PROPOSAL_TEST_EMAIL", "real-inbox@example.invalid");
   const rpc = vi.fn();
   expect((await sendBookingProposal(12, rpc)).status).toBe(503);
   expect(rpc).not.toHaveBeenCalled();

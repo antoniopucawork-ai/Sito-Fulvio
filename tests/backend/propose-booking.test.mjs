@@ -11,6 +11,7 @@ let authRequests;
 
 const ACCESS_TOKEN = "test-access-placeholder";
 const SERVICE_KEY = "test-placeholder-not-a-credential";
+const PUBLIC_KEY = "sb_publishable_synthetic";
 
 const request = (overrides = {}, authorization = `Bearer ${ACCESS_TOKEN}`) =>
   new Request("https://app.example.invalid/.netlify/functions/propose-booking", {
@@ -27,6 +28,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2030-01-07T09:00:00Z"));
   vi.stubEnv("SUPABASE_URL", "https://supabase.example.invalid");
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", SERVICE_KEY);
+  vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", PUBLIC_KEY);
   patches = [];
   rows = [];
   authorized = true;
@@ -43,7 +45,7 @@ beforeEach(() => {
       const authorization = headers.get("authorization");
       const apikey = headers.get("apikey");
       const status =
-        authorization === `Bearer ${ACCESS_TOKEN}` && apikey === SERVICE_KEY
+        authorization === `Bearer ${ACCESS_TOKEN}` && apikey === PUBLIC_KEY
           ? 200
           : 401;
       authRequests.push({ authorization, apikey, status });
@@ -190,7 +192,7 @@ describe("protezioni esistenti preservate", () => {
     });
     // Asserzioni fuori dal mock: non possono essere assorbite dal catch dell'handler.
     expect(authRequests).toEqual([{
-      authorization: `Bearer ${token}`, apikey: SERVICE_KEY, status: 401,
+      authorization: `Bearer ${token}`, apikey: PUBLIC_KEY, status: 401,
     }]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(patches).toEqual([]);
@@ -202,11 +204,12 @@ describe("protezioni esistenti preservate", () => {
     expect(response.status).toBe(403);
     expect((await response.json()).success).toBe(false);
     expect(authRequests).toEqual([{
-      authorization: `Bearer ${ACCESS_TOKEN}`, apikey: SERVICE_KEY, status: 200,
+      authorization: `Bearer ${ACCESS_TOKEN}`, apikey: PUBLIC_KEY, status: 200,
     }]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const membershipUrl = new URL(fetchMock.mock.calls[1][0]);
     expect(membershipUrl.pathname).toBe("/rest/v1/admin_users");
+    expect(fetchMock.mock.calls[1][1].headers.apikey).toBe(PUBLIC_KEY);
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe(`Bearer ${ACCESS_TOKEN}`);
     expect(membershipUrl.searchParams.get("user_id")).toBe("eq.test-admin");
     expect(patches).toEqual([]);
@@ -218,7 +221,7 @@ describe("protezioni esistenti preservate", () => {
     expect(response.status).toBe(200);
     expect(body.success).toBe(true);
     expect(authRequests).toEqual([{
-      authorization: `Bearer ${ACCESS_TOKEN}`, apikey: SERVICE_KEY, status: 200,
+      authorization: `Bearer ${ACCESS_TOKEN}`, apikey: PUBLIC_KEY, status: 200,
     }]);
     expect(fetchMock).toHaveBeenCalledTimes(5);
     expect(patches).toEqual([{
