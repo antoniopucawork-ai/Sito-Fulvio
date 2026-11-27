@@ -207,6 +207,7 @@ describe("protezioni esistenti preservate", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const membershipUrl = new URL(fetchMock.mock.calls[1][0]);
     expect(membershipUrl.pathname).toBe("/rest/v1/admin_users");
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe(`Bearer ${ACCESS_TOKEN}`);
     expect(membershipUrl.searchParams.get("user_id")).toBe("eq.test-admin");
     expect(patches).toEqual([]);
   });

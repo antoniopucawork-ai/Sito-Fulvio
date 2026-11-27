@@ -20,6 +20,7 @@ $test$;
 \endif
 
 CREATE TEMP TABLE security_results (name text NOT NULL, passed boolean NOT NULL);
+SELECT set_config('booking.security_test_candidate', :'apply_candidates', true);
 SELECT set_config('request.jwt.claim.sub', '', true);
 SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
@@ -40,46 +41,43 @@ BEGIN
     test_date := test_date + 1;
   END LOOP;
 
-  -- NULL deve essere rifiutato dalle tre RPC, senza cambiamenti di stato/token.
-  FOREACH stage IN ARRAY ARRAY['prepare', 'complete', 'respond'] LOOP
-    booking_id := public.create_booking_request(
-      'Security', 'Fixture', 'fixture@example.invalid', '+3900000000',
-      'video', test_date, '09:00', NULL, NULL, 'synthetic-security-test'
-    );
-    IF stage = 'prepare' THEN
-      SELECT status = 'pending' AND approved_by IS NULL AND approved_at IS NULL
-        INTO blocked FROM public.bookings WHERE id = booking_id;
-      INSERT INTO security_results VALUES ('creation_starts_pending', blocked);
-    END IF;
-    token_hash := md5('security-' || booking_id::text) || md5('token-' || booking_id::text);
-    UPDATE public.bookings
-      SET proposed_date = test_date, proposed_time = '10:00', proposal_status = NULL
-      WHERE id = booking_id;
+  IF current_setting('booking.security_test_candidate') = '1' THEN
+    -- NULL deve essere rifiutato dalle tre RPC, senza cambiamenti di stato/token.
+    FOREACH stage IN ARRAY ARRAY['prepare', 'complete', 'respond'] LOOP
+      booking_id := public.create_booking_request(
+        'Security', 'Fixture', 'fixture@example.invalid', '+3900000000',
+        'video', test_date, '09:00', NULL, NULL, 'synthetic-security-test'
+      );
+      token_hash := md5('security-' || booking_id::text) || md5('token-' || booking_id::text);
+      UPDATE public.bookings
+        SET proposed_date = test_date, proposed_time = '10:00', proposal_status = NULL
+        WHERE id = booking_id;
 
-    IF stage <> 'prepare' THEN
-      INSERT INTO public.booking_proposal_tokens
-        (booking_id, token_hash, proposed_date, proposed_time, expires_at)
-      VALUES (booking_id, token_hash, test_date, '10:00', now() + interval '1 hour');
-    END IF;
+      IF stage <> 'prepare' THEN
+        INSERT INTO public.booking_proposal_tokens
+          (booking_id, token_hash, proposed_date, proposed_time, expires_at)
+        VALUES (booking_id, token_hash, test_date, '10:00', now() + interval '1 hour');
+      END IF;
 
-    IF stage = 'prepare' THEN
-      result := public.prepare_booking_proposal_send(booking_id, token_hash);
-    ELSIF stage = 'complete' THEN
-      result := public.complete_booking_proposal_send(booking_id, token_hash, 'accepted_by_provider');
-    ELSE
-      result := public.respond_to_booking_proposal(token_hash, 'accepted');
-    END IF;
-    SELECT status, proposal_status INTO actual_status, actual_proposal
-      FROM public.bookings WHERE id = booking_id;
-    INSERT INTO security_results VALUES (
-      'null_' || stage,
-      result->>'success' = 'false' AND actual_status = 'pending' AND actual_proposal IS NULL
-      AND NOT EXISTS (
-        SELECT 1 FROM public.booking_proposal_tokens t
-        WHERE t.booking_id = security_test.booking_id AND (stage = 'prepare' OR t.used_at IS NOT NULL)
-      )
-    );
-  END LOOP;
+      IF stage = 'prepare' THEN
+        result := public.prepare_booking_proposal_send(booking_id, token_hash);
+      ELSIF stage = 'complete' THEN
+        result := public.complete_booking_proposal_send(booking_id, token_hash, 'accepted_by_provider');
+      ELSE
+        result := public.respond_to_booking_proposal(token_hash, 'accepted');
+      END IF;
+      SELECT status, proposal_status INTO actual_status, actual_proposal
+        FROM public.bookings WHERE id = booking_id;
+      INSERT INTO security_results VALUES (
+        'null_' || stage,
+        result->>'success' = 'false' AND actual_status = 'pending' AND actual_proposal IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM public.booking_proposal_tokens t
+          WHERE t.booking_id = security_test.booking_id AND (stage = 'prepare' OR t.used_at IS NOT NULL)
+        )
+      );
+    END LOOP;
+  END IF;
 
   -- Il flusso ordinario deve continuare a funzionare e NON confermare la prenotazione.
   FOREACH stage IN ARRAY ARRAY['accepted', 'declined'] LOOP
@@ -87,6 +85,11 @@ BEGIN
       'Security', 'Fixture', 'fixture@example.invalid', '+3900000000',
       'video', test_date, '09:00', NULL, NULL, 'synthetic-security-test'
     );
+    IF stage = 'accepted' THEN
+      SELECT status = 'pending' AND approved_by IS NULL AND approved_at IS NULL
+        INTO blocked FROM public.bookings WHERE id = booking_id;
+      INSERT INTO security_results VALUES ('creation_starts_pending', blocked);
+    END IF;
     token_hash := md5('security-' || booking_id::text) || md5('token-' || booking_id::text);
     UPDATE public.bookings
       SET proposed_date = test_date, proposed_time = '10:00', proposal_status = 'draft'
@@ -130,36 +133,38 @@ BEGIN
     INSERT INTO security_results VALUES ('token_' || stage, result->>'success' = 'false');
   END LOOP;
 
-  -- Anche un INSERT privilegiato non deve poter creare stati già definitivi.
-  FOREACH stage IN ARRAY ARRAY['confirmed', 'rejected', 'cancelled'] LOOP
+  IF current_setting('booking.security_test_candidate') = '1' THEN
+    -- Anche un INSERT privilegiato non deve poter creare stati già definitivi.
+    FOREACH stage IN ARRAY ARRAY['confirmed', 'rejected', 'cancelled'] LOOP
+      blocked := false;
+      BEGIN
+        INSERT INTO public.bookings (
+          first_name, last_name, email, phone, appointment_type,
+          appointment_date, appointment_time, duration_minutes, status, privacy_accepted_at
+        ) VALUES (
+          'Security', 'Fixture', 'fixture@example.invalid', '+3900000000', 'video',
+          test_date, '12:00', 30, stage, now()
+        );
+      EXCEPTION WHEN check_violation THEN
+        blocked := true;
+      END;
+      INSERT INTO security_results VALUES ('insert_' || stage || '_denied', blocked);
+    END LOOP;
+
     blocked := false;
     BEGIN
       INSERT INTO public.bookings (
         first_name, last_name, email, phone, appointment_type,
-        appointment_date, appointment_time, duration_minutes, status, privacy_accepted_at
+        appointment_date, appointment_time, duration_minutes, status, privacy_accepted_at, approved_at
       ) VALUES (
         'Security', 'Fixture', 'fixture@example.invalid', '+3900000000', 'video',
-        test_date, '12:00', 30, stage, now()
+        test_date, '12:00', 30, 'pending', now(), now()
       );
     EXCEPTION WHEN check_violation THEN
       blocked := true;
     END;
-    INSERT INTO security_results VALUES ('insert_' || stage || '_denied', blocked);
-  END LOOP;
-
-  blocked := false;
-  BEGIN
-    INSERT INTO public.bookings (
-      first_name, last_name, email, phone, appointment_type,
-      appointment_date, appointment_time, duration_minutes, status, privacy_accepted_at, approved_at
-    ) VALUES (
-      'Security', 'Fixture', 'fixture@example.invalid', '+3900000000', 'video',
-      test_date, '12:00', 30, 'pending', now(), now()
-    );
-  EXCEPTION WHEN check_violation THEN
-    blocked := true;
-  END;
-  INSERT INTO security_results VALUES ('insert_approval_metadata_denied', blocked);
+    INSERT INTO security_results VALUES ('insert_approval_metadata_denied', blocked);
+  END IF;
 
   -- Il normale UPDATE finale senza identità admin deve restare vietato.
   blocked := false;

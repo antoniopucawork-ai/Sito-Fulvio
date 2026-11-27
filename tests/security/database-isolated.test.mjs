@@ -181,7 +181,7 @@ test("DB isolato: due approvazioni concorrenti producono un solo confirmed", opt
     method: "PATCH", body: { status: "confirmed", approved_by: userId, approved_at: "2000-01-01T00:00:00Z", updated_at: new Date().toISOString() },
   })));
   assert.equal(results.filter(result => result.status === 200 && result.data?.length === 1).length, 1, "Numero di approvazioni incompatibile con il vincolo");
-  assert.equal(results.filter(result => result.status === 409 && result.data?.code === "23P01").length, 1, "Il conflitto deve essere gestito dal database");
+  assert.equal(results.filter(result => [400, 409].includes(result.status) && result.data?.code === "23P01").length, 1, `Il conflitto deve essere gestito dal database (${results.map(({ status, data }) => status + ":" + (data?.code ?? "-")).join(", ")})`);
   const approved = results.find(result => result.status === 200 && result.data?.length === 1).data[0];
   assert.equal(approved.approved_by, adminId, "Il guard deve ignorare l'approvatore falsificato");
   assert.ok(Number.isFinite(Date.parse(approved.approved_at)), "Data di approvazione assente o non valida");

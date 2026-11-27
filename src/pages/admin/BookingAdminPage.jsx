@@ -323,7 +323,7 @@ const BookingAdminPage = () => {
   // AGGIORNAMENTO PRENOTAZIONE
   // ==========================================
 
-  const handleUpdateBooking = async (bookingId, newStatus) => {
+  const handleUpdateBooking = async (bookingId, newStatus, confirmProposal = false) => {
     // Controllo stato richiesto
 
     if (!ALLOWED_STATUSES.includes(newStatus)) {
@@ -383,13 +383,15 @@ const BookingAdminPage = () => {
       // 4. AGGIORNAMENTO DATABASE
       // ======================================
 
-      const { data, error } = await supabase
-        .from("bookings")
-        .update(updates)
-        .eq("id", bookingId)
-        .eq("status", "pending")
-        .select("id, status")
-        .maybeSingle();
+      const { data, error } = confirmProposal && newStatus === "confirmed"
+        ? await supabase.rpc("confirm_accepted_booking_proposal", { p_booking_id: Number(bookingId) })
+        : await supabase
+          .from("bookings")
+          .update(updates)
+          .eq("id", bookingId)
+          .eq("status", "pending")
+          .select("id, status")
+          .maybeSingle();
 
       if (!current()) return false;
 
@@ -419,7 +421,7 @@ const BookingAdminPage = () => {
 
       // Nessuna prenotazione modificata
 
-      if (!data) {
+      if (!data?.id) {
         throw new Error(
           "La richiesta non è più in attesa oppure non è disponibile. Aggiorna l'elenco.",
         );
@@ -429,16 +431,13 @@ const BookingAdminPage = () => {
       // 6. AGGIORNAMENTO INTERFACCIA
       // ======================================
 
-      setBookings((previousBookings) =>
-        previousBookings.map((booking) =>
-          booking.id === data.id
-            ? {
-                ...booking,
-                ...updates,
-              }
-            : booking,
-        ),
-      );
+      if (!confirmProposal) {
+        setBookings((previousBookings) =>
+          previousBookings.map((booking) =>
+            booking.id === data.id ? { ...booking, ...updates } : booking,
+          ),
+        );
+      }
 
       // ======================================
       // 7. MESSAGGIO DI CONFERMA
@@ -483,6 +482,7 @@ const BookingAdminPage = () => {
     proposedDate,
     proposedTime,
     proposalNote = "",
+    send = false,
   ) => {
     if (updatingRef.current) {
       return false;
@@ -525,7 +525,7 @@ const BookingAdminPage = () => {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({
+        body: JSON.stringify(send ? { action: "send", bookingId: Number(bookingId) } : {
           bookingId: Number(bookingId),
           proposedDate,
           proposedTime,
@@ -537,7 +537,8 @@ const BookingAdminPage = () => {
 
       if (!current()) return false;
       if (!response.ok || !result?.success) {
-        throw new Error(result?.message || "Impossibile salvare la proposta.");
+        if (send) await loadBookings();
+        throw new Error(result?.message || "Impossibile elaborare la proposta.");
       }
 
       // Ricarica i dati aggiornati da Supabase.
@@ -551,7 +552,7 @@ const BookingAdminPage = () => {
       }
 
       setBookingActionSuccess(
-        "Bozza della proposta salvata correttamente. Nessuna email è stata inviata.",
+        send ? result.message : "Bozza della proposta salvata correttamente. Nessuna email è stata inviata.",
       );
 
       return true;
@@ -633,6 +634,7 @@ const BookingAdminPage = () => {
         onLogout={handleLogout}
         onUpdateBooking={handleUpdateBooking}
         onProposeBooking={handleProposeBooking}
+        onSendProposal={(id) => handleProposeBooking(id, undefined, undefined, "", true)}
         updatingBookingId={updatingBookingId}
         actionError={bookingActionError}
         actionSuccess={bookingActionSuccess}

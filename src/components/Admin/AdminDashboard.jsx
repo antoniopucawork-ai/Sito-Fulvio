@@ -21,6 +21,7 @@ const AdminDashboard = ({
   onLogout,
   onUpdateBooking,
   onProposeBooking,
+  onSendProposal,
   updatingBookingId = null,
   actionError = "",
   actionSuccess = "",
@@ -68,13 +69,19 @@ const AdminDashboard = ({
   // CONFLITTI
   // ========================================
 
+  const proposalAccepted = selectedBooking?.proposal_status === "accepted";
+
   const conflictingBooking = useMemo(() => {
-    return findBookingConflict(selectedBooking, bookings);
-  }, [selectedBooking, bookings]);
+    const appointment = proposalAccepted ? {
+      ...selectedBooking,
+      appointment_date: selectedBooking.proposed_date,
+      appointment_time: selectedBooking.proposed_time,
+    } : selectedBooking;
+    return findBookingConflict(appointment, bookings);
+  }, [selectedBooking, bookings, proposalAccepted]);
 
   const hasConflict = Boolean(conflictingBooking);
-
-  const hasActiveProposal = Boolean(
+  const hasActiveProposal = !proposalAccepted && Boolean(
     selectedBooking?.proposed_date ||
     selectedBooking?.proposed_time ||
     selectedBooking?.proposal_status,
@@ -325,7 +332,7 @@ const AdminDashboard = ({
     actionInProgressRef.current = true;
 
     try {
-      const success = await onUpdateBooking(selectedBooking.id, pendingAction);
+      const success = await onUpdateBooking(selectedBooking.id, pendingAction, pendingAction === "confirmed" && proposalAccepted);
 
       if (success) {
         setSelectedBookingId(null);
@@ -497,6 +504,7 @@ const AdminDashboard = ({
           confirmBookingAction={confirmBookingAction}
           openProposalForm={openProposalForm}
           handleSaveProposal={handleSaveProposal}
+          onSendProposal={onSendProposal}
           requestBookingAction={requestBookingAction}
           actionError={actionError}
         />

@@ -15,6 +15,7 @@ import Footer from "./components/Footer/Footer.jsx";
 const HomePage = lazy(() => import("./pages/HomePage.jsx"));
 
 const BookingPage = lazy(() => import("./pages/BookingPage.jsx"));
+const BookingProposalResponsePage = lazy(() => import("./pages/BookingProposalResponsePage.jsx"));
 
 const ServicesPage = lazy(() => import("./pages/ServicesPage.jsx"));
 
@@ -86,6 +87,7 @@ const App = () => {
           {/* PRENOTAZIONI */}
 
           <Route path="/prenotazioni" element={<BookingPage />} />
+          <Route path="/prenotazioni/proposta" element={<BookingProposalResponsePage />} />
 
           {/* SERVIZI */}
 

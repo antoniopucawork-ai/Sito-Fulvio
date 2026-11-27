@@ -20,6 +20,7 @@ const BookingDetailsModal = ({
   confirmBookingAction,
   openProposalForm,
   handleSaveProposal,
+  onSendProposal,
   requestBookingAction,
   actionError,
 }) => (
@@ -277,6 +278,10 @@ const BookingDetailsModal = ({
                     </div>
                   )}
 
+                  {selectedBooking.proposal_status === "sending" && (
+                    <p role="status">Invio in corso o con esito incerto. Verifica l’esito prima di riprovare.</p>
+                  )}
+
                   {/* PROPOSTA ACCETTATA */}
 
                   {selectedBooking.proposal_status === "accepted" && (
@@ -397,7 +402,8 @@ const BookingDetailsModal = ({
                       <>
                         {/* PROPOSTA */}
 
-                        {selectedBooking.proposal_status !== "sent" &&
+                        {selectedBooking.proposal_status !== "sending" &&
+                          selectedBooking.proposal_status !== "sent" &&
                           selectedBooking.proposal_status !== "accepted" && (
                             <button
                               type="button"
@@ -412,6 +418,18 @@ const BookingDetailsModal = ({
                                 : "Proponi nuovo orario"}
                             </button>
                           )}
+
+                        {selectedBooking.proposal_status === "draft" && (
+                          <button
+                            type="button"
+                            className="admin-modal__button admin-modal__button--secondary"
+                            onClick={() => onSendProposal(selectedBooking.id)}
+                            disabled={isUpdating}
+                          >
+                            <Mail size={18} />
+                            Invia proposta
+                          </button>
+                        )}
 
                         {/* RIFIUTO */}
 
@@ -442,7 +460,7 @@ const BookingDetailsModal = ({
                           }
                         >
                           <CheckCircle2 size={18} />
-                          Approva
+                          {selectedBooking.proposal_status === "accepted" ? "Conferma proposta" : "Approva"}
                         </button>
                       </>
                     )

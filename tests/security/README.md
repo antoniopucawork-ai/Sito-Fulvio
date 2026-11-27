@@ -33,7 +33,7 @@ task_security_compose exec -T db psql -X --no-password -U postgres -d postgres \
   --command="SELECT to_regclass('auth.users'), to_regclass('auth.sessions')"
 ```
 
-Questo comando serve ai controlli preliminari. Il runner SQL descritto sotto conserva la validazione della destinazione loopback e richiede ancora un adattamento verificato per il client in Docker. Non pubblicare PostgreSQL per aggirare questo passaggio.
+Questo comando serve ai controlli preliminari. Per caricare la baseline ed eseguire le regressioni con il client nel container, usare il runner Compose documentato nella [baseline](../../docs/database/baseline/README.md). Il runner host descritto sotto conserva la propria validazione della destinazione loopback.
 
 ### Baseline e chiusura
 
@@ -60,7 +60,7 @@ node tests/security/run-sql-local.mjs --candidate
 
 Senza abilitazione esplicita il runner segnala NON ESEGUITO e non avvia psql. Se abilitato ma psql manca, termina con errore, non con un falso pass. Password passata tramite ambiente al processo figlio, mai negli argomenti shell; output limitato ai nomi/esiti dei test. Il runner elimina opzioni di connessione ereditate che potrebbero cambiare destinazione.
 
-La baseline è attesa fallire sui tre casi proposal_status NULL e sugli INSERT già definitivi. È un'attesa da collaudare, non un risultato già ottenuto. La candidate è attesa respingerli, preservando creazione pending, flusso accepted/declined, consumo/riuso/scadenza/revoca dei token e guard dell'approvazione.
+La modalità baseline verifica creazione pending, flusso accepted/declined, consumo/riuso/scadenza/revoca dei token e guard dell'approvazione. La modalità candidate esercita anche il rifiuto degli stati proposta NULL e degli INSERT definitivi o con metadati di approvazione.
 
 Gli script includono BEGIN/ROLLBACK e il marcatore di sessione del runner. Non ci sono COMMIT: anche le sostituzioni di funzione e i trigger candidati sono annullati. In caso di errore psql chiude la sessione, annullando la transazione aperta. Le sequenze possono comunque avanzare con nextval anche dopo ROLLBACK: non vengono ripristinate; usare un ambiente sacrificabile. Non eseguire questi file nel SQL Editor remoto.
 

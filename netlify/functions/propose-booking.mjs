@@ -1,3 +1,4 @@
+import { sendBookingProposal } from "./_lib/sendBookingProposal.mjs";
 import {
   getTimeInterval,
   intervalsOverlap,
@@ -9,12 +10,7 @@ import {
  * POST /.netlify/functions/propose-booking
  *
  * Permette a un amministratore autorizzato
- * di salvare una proposta alternativa.
- *
- * La prenotazione originale resta invariata.
- * La proposta viene salvata come bozza.
- * Nessuna email viene inviata.
- * Nessun appuntamento viene confermato.
+ * di salvare una bozza e, con un comando esplicito, di inviarla.
  */
 
 // ==========================================
@@ -312,7 +308,9 @@ export default async function handler(request) {
 
     adminUrl.searchParams.set("limit", "1");
 
-    const adminResponse = await supabaseRequest(adminUrl, serviceKey);
+    const adminResponse = await supabaseRequest(adminUrl, serviceKey, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
 
     if (!adminResponse.ok) {
       console.error("Errore verifica amministratore:", adminResponse.status);
@@ -370,6 +368,22 @@ export default async function handler(request) {
     }
 
     const bookingId = body?.bookingId;
+    if (body?.action === "send") {
+      if (!Number.isSafeInteger(bookingId) || bookingId <= 0) {
+        return json({ success: false, message: "Identificativo non valido." }, 400);
+      }
+      const rpc = async (name, parameters) => {
+        const response = await supabaseRequest(`${supabaseUrl}/rest/v1/rpc/${name}`, serviceKey, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(parameters),
+        });
+        if (!response.ok) throw new Error("Operazione database non riuscita.");
+        return response.json();
+      };
+      const result = await sendBookingProposal(bookingId, rpc);
+      return json(result.body, result.status);
+    }
     const proposedDate = body?.proposedDate;
     const proposedTime = body?.proposedTime;
     const proposalNote = body?.proposalNote ?? "";

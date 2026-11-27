@@ -140,7 +140,7 @@ const BookingPage = () => {
                 selectedDate={selectedDate}
                 selectedTime={selectedTime}
                 onSubmit={handleBookingSubmit}
-                submissionEnabled={import.meta.env.DEV}
+                submissionEnabled={import.meta.env.DEV || import.meta.env.VITE_BOOKING_SUBMISSION_ENABLED === "true"}
               />
             </>
           )}
