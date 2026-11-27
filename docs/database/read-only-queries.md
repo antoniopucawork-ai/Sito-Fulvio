@@ -99,7 +99,7 @@ JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
 WHERE s.relkind = 'S' AND d.refobjid IN (
   to_regclass('public.bookings'), to_regclass('public.admin_users'),
   to_regclass('public.booking_proposal_tokens'))
-ORDER BY sequence_name::text;
+ORDER BY s.oid::regclass::text;
 
 SELECT t.oid, n.nspname, t.typname, t.typtype,
        CASE WHEN t.typbasetype = 0 THEN NULL
@@ -113,7 +113,7 @@ SELECT t.oid::regtype AS enum_type, e.enumsortorder, e.enumlabel
 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
 JOIN pg_namespace n ON n.oid = t.typnamespace
 WHERE n.nspname = 'public'
-ORDER BY enum_type::text, e.enumsortorder;
+ORDER BY t.oid::regtype::text, e.enumsortorder;
 ```
 
 Non legge last_value e non invoca nextval/setval. Tipi riga, array automatici, oggetti identity ed elementi di estensione non vanno ricreati separatamente. Eventuali domini, range, compositi o partizioni richiedono estrazione dedicata dopo l'inventario; estendere l'elenco schemi se Q6 individua dipendenze altrove.
@@ -127,7 +127,7 @@ SELECT con.oid, con.conrelid::regclass AS relation_name, con.conname,
 FROM pg_constraint con
 WHERE con.conrelid IN (to_regclass('public.bookings'),
   to_regclass('public.admin_users'), to_regclass('public.booking_proposal_tokens'))
-ORDER BY relation_name::text, con.conname;
+ORDER BY con.conrelid::regclass::text, con.conname;
 
 SELECT i.indexrelid AS index_oid, i.indrelid::regclass AS relation_name,
        i.indexrelid::regclass AS index_name, i.indisunique, i.indisprimary,
@@ -135,7 +135,7 @@ SELECT i.indexrelid AS index_oid, i.indrelid::regclass AS relation_name,
 FROM pg_index i
 WHERE i.indrelid IN (to_regclass('public.bookings'),
   to_regclass('public.admin_users'), to_regclass('public.booking_proposal_tokens'))
-ORDER BY relation_name::text, index_name::text;
+ORDER BY i.indrelid::regclass::text, i.indexrelid::regclass::text;
 
 SELECT t.oid, t.tgrelid::regclass AS relation_name, t.tgname,
        t.tgenabled, t.tgfoid::regprocedure AS trigger_function
@@ -143,7 +143,7 @@ FROM pg_trigger t
 WHERE t.tgrelid IN (to_regclass('public.bookings'),
   to_regclass('public.admin_users'), to_regclass('public.booking_proposal_tokens'))
   AND NOT t.tgisinternal
-ORDER BY relation_name::text, t.tgname;
+ORDER BY t.tgrelid::regclass::text, t.tgname;
 ```
 
 Non escludere gli altri vincoli soltanto perché non citati nella richiesta. Recuperare la relazione effettiva fra trigger e funzione, senza dedurla dal nome.
@@ -159,7 +159,7 @@ SELECT p.oid, p.polrelid::regclass AS relation_name, p.polname,
 FROM pg_policy p
 WHERE p.polrelid IN (to_regclass('public.bookings'),
   to_regclass('public.admin_users'), to_regclass('public.booking_proposal_tokens'))
-ORDER BY relation_name::text, p.polname;
+ORDER BY p.polrelid::regclass::text, p.polname;
 
 SELECT n.nspname, pg_get_userbyid(n.nspowner) AS owner, n.nspacl
 FROM pg_namespace n WHERE n.nspname = 'public';
@@ -213,7 +213,7 @@ FROM pg_roles r CROSS JOIN pg_class c
 WHERE r.rolname IN ('anon', 'authenticated', 'service_role')
   AND c.oid IN (to_regclass('public.bookings'), to_regclass('public.admin_users'),
     to_regclass('public.booking_proposal_tokens'))
-ORDER BY r.rolname, relation_name::text;
+ORDER BY r.rolname, c.oid::regclass::text;
 
 SELECT r.rolname, a.attname AS column_name,
        has_column_privilege(r.oid, a.attrelid, a.attnum, 'SELECT') AS can_select,
