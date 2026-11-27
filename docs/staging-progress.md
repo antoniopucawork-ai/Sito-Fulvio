@@ -34,3 +34,17 @@ Restano widget Turnstile dedicato, mittente e chiave Resend di prova, autenticaz
 NON PRONTO. La pubblicazione del sito di staging protetto con prenotazioni disabilitate è verificata. Il sistema pubblico richiede ancora il collaudo hosted e un'autorizzazione specifica alla produzione.
 
 Nessuna modifica alla produzione, nessuna email inviata, nessun push o merge. I quattro file non tracciati preesistenti sono preservati. La visita aziendale conserva 90 minuti prima, 60 di visita e 90 dopo. Serve conferma commerciale di Fulvio prima dell'apertura.
+
+## Prove hosted successive al commit d44e79b
+
+Antonio ha indicato l'account Cloudflare 603b0123ff75d5d2565458a5ff520b25 e dichiarato esposto il token fulvio-staging-turnstile. Il token non è stato usato. La revoca richiede la sessione autenticata del titolare. Il modello privato fuori dal repository ora comprende l'Account ID e una conferma di avvenuta revoca/sostituzione, inizialmente false. Cloudflare e Resend rimangono in attesa delle nuove credenziali dedicate.
+
+Sono state eseguite 15 verifiche realmente hosted con due account creati con conferma amministrativa e tre prenotazioni sintetiche. Nessun invito o reset via email. Passati logout, validità temporale residua del JWT revocato, RLS anon/non admin/revocato, lettura admin, autoattribuzione del ruolo negata, grant per colonna, creazione pending delle tre modalità con durata corretta, conferma non admin negata, concorrenza, sostituzione dell'approvatore falsificato, immutabilità, rifiuto manuale e INSERT privilegiato definitivo negato.
+
+Le credenziali delle fixture sono conservate in una directory temporanea privata fuori da Git. I runner hosted hanno una destinazione fissa e verificano il ref presente nelle chiavi legacy prima di eseguire richieste. Le suite SQL e API loopback preesistenti restano separate e invariate.
+
+Configurazione provider e sequenza del collaudo sono raccolte in staging-provider-setup.md. La guida Fulvio resta in guida-fulvio.md. Il collaudo completo del sito SSO, di Turnstile e delle email richiede gli accessi mancanti. Stato NON PRONTO.
+
+Ulteriori 9 verifiche delle RPC proposta sono passate sullo stesso staging: preparazione priva di bozza negata, preparazione valida, doppia preparazione negata, token malformato negato, risposta prima dell'invio negata, completamento sintetico dell'invio, accettazione, stato ancora pending e riutilizzo negato. Totale della sessione 24 verifiche hosted superate. La simulazione dell'esito provider avviene solo nel database e non è un test del provider Resend.
+
+Non sono stati rieseguiti o dichiarati superati in questa sessione JWT scaduto hosted, token proposta scaduto hosted, browser SSO, widget reale, recapito o errori del provider reale. Le fixture di questa sessione rimangono nello staging sintetico.
