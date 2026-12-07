@@ -48,3 +48,33 @@ Configurazione provider e sequenza del collaudo sono raccolte in staging-provide
 Ulteriori 9 verifiche delle RPC proposta sono passate sullo stesso staging: preparazione priva di bozza negata, preparazione valida, doppia preparazione negata, token malformato negato, risposta prima dell'invio negata, completamento sintetico dell'invio, accettazione, stato ancora pending e riutilizzo negato. Totale della sessione 24 verifiche hosted superate. La simulazione dell'esito provider avviene solo nel database e non è un test del provider Resend.
 
 Non sono stati rieseguiti o dichiarati superati in questa sessione JWT scaduto hosted, token proposta scaduto hosted, browser SSO, widget reale, recapito o errori del provider reale. Le fixture di questa sessione rimangono nello staging sintetico.
+
+## Collaudo finale del 1 dicembre 2026
+
+**Esito staging superato. Produzione in attesa di autorizzazione.**
+
+- Browser Safari autenticato alla protezione SSO Netlify. Codice applicativo di `143ff68`, deploy temporaneo `6b0e8db6685bc0b1ab8d7f6b`, progetto Supabase `vyzestfbjiuafvkbzpmr`. Le 24 verifiche hosted del 27 novembre non sono state rieseguite.
+- Revocato e verificato assente il token Cloudflare esposto. Creato un token con il solo permesso Turnstile Edit sul singolo account, con scadenza a sette giorni. Il widget gestito è limitato a `studio-martello-staging.netlify.app`. Site key configurata su Netlify e secret configurato sulla Edge staging.
+- Resend gratuito. Chiave dedicata Sending access, salvata nel file privato fuori da Git e configurata come segreto su Netlify staging. Revocata la prima chiave di staging che non era stata salvata. Il mittente `onboarding@resend.dev` ha accettato la prova sul simulatore.
+- Tre richieste sintetiche A, B e C inviate dal modulo con token Turnstile reale e inizialmente salvate come `pending`. L'admin ha approvato A e rifiutato B dal gestionale. Gli stati `confirmed` e `rejected` sono stati verificati nel database.
+- Per C il gestionale ha salvato una bozza e inviato la proposta per il 14 dicembre 2026 alle 09:00. Il link è stato aperto dall'email sintetica dopo il logout dall'admin. L'accettazione del cliente ha lasciato la richiesta `pending`. La successiva conferma manuale l'ha registrata alle 09:00 del 14 dicembre, azzerando i campi della proposta come previsto dalla RPC.
+- Resend ha indicato `Delivered` per le tre notifiche di nuova richiesta e per la proposta, tutte dirette a indirizzi del simulatore. La consegna a caselle reali resta fuori dal collaudo di staging. Nessun dominio acquistato, upgrade o addebito aggiuntivo attivato. Netlify Free senza ricariche automatiche e senza metodo di pagamento.
+- Ripubblicato il deploy di staging precedente `6b0965aafe273925e39de675`. Verificati entrambi i flag di prenotazione a `false`, entrambi i modi email a `disabled` e risposta HTTP `503` alla POST in Safari autenticato. Rimosso il ruolo admin sintetico, conservate le tre prenotazioni come evidenza. Nessuna modifica applicativa o di produzione.
+
+### Checklist per la pubblicazione
+
+- [ ] Ottenere conferma commerciale di Fulvio e autorizzazione esplicita di Antonio alla finestra di rilascio.
+- [ ] Preparare widget e credenziali di produzione, mittente con dominio verificato e destinatari approvati. Confermare le quote e mantenere le email disabilitate sul deploy di attesa.
+- [ ] Registrare commit e versioni correnti di Netlify ed Edge, salvare definizioni e privilegi SQL per il rollback, quindi eseguire il preflight di sola lettura.
+- [ ] Applicare le candidate SQL e distribuire la Edge Function nell'ordine del [runbook di rilascio](database/proposals/booking-release.md#ordine-esatto-per-la-produzione-dopo-autorizzazione). Verificare sito, amministrazione e POST `503` con il deploy di attesa.
+- [ ] Ottenere il via libera all'apertura e alle email reali. Attivare i due flag nel deploy verificato e presidiare il primo invio.
+- [ ] In caso di problemi, ripubblicare il deploy di attesa, verificare la POST `503` e lasciare gli invii disattivati. Se necessario, ripristinare la versione Edge registrata. Per un problema SQL, preservare le prenotazioni e usare lo snapshot e la transazione previsti nel [runbook di rollback](database/proposals/booking-release.md#arresto-e-rollback).
+
+## Checkpoint di produzione del 1 dicembre 2026
+
+**Preflight di sola lettura concluso. Rilascio sospeso.** Antonio ha ricevuto il preflight e non ha autorizzato modifiche alla produzione.
+
+- Sito pubblico `dottor-fulvio.netlify.app`, deploy Netlify `6ad4fc6eda1379029efb54a5` da `main` al commit `d54084a2`. Supabase produzione `iosreogavtpslzkcmubm`, Edge `create-booking` v3. Le impronte SQL corrispondono alla baseline e l'inventario non ha rilevato anomalie bloccanti. Le candidate 01–04 restano da applicare dopo autorizzazione.
+- Resend senza un dominio mittente nel workspace verificato. Attendere la conferma di Fulvio su un dominio già disponibile e sull'accesso al DNS per SPF e DKIM.
+- Il widget Turnstile per l'hostname pubblico esiste. Al rilascio collegarlo e completare le variabili Netlify ed Edge, verificando la corrispondenza del segreto interno.
+- Riprendere dal [runbook di rilascio](database/proposals/booking-release.md#ordine-esatto-per-la-produzione-dopo-autorizzazione) dopo la conferma sul dominio e le autorizzazioni. Archiviare gli artefatti di rollback e predisporre il deploy di attesa prima delle modifiche. I collaudi già conclusi restano validi in assenza di regressioni o modifiche pertinenti.
