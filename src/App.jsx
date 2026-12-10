@@ -5,6 +5,7 @@ import { Routes, Route } from "react-router-dom";
 // COMPONENTI CONDIVISI
 // ==========================================
 
+import PageMetadata from "./components/PageMetadata.jsx";
 import ScrollToTop from "./components/ScrollToTop.jsx";
 import Footer from "./components/Footer/Footer.jsx";
 
@@ -76,6 +77,7 @@ const PageLoader = () => {
 const App = () => {
   return (
     <>
+      <PageMetadata />
       <ScrollToTop />
 
       <Suspense fallback={<PageLoader />}>

@@ -19,7 +19,7 @@ export default function BookingProposalResponsePage() {
     setLoading(true);
     setFeedback(null);
     try {
-      const result = await fetch("/api/respond-booking-proposal", {
+      const result = await fetch("/.netlify/functions/respond-booking-proposal", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, response }),

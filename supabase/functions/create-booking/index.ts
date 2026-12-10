@@ -42,7 +42,7 @@ Deno.serve(async (request: Request) => {
   // 2. AUTENTICAZIONE TRA SERVER
   // ========================================
 
-  const expectedSecret = Deno.env.get("BOOKING_INTERNAL_SECRET");
+  const expectedSecret = Deno.env.get("BOOKING_INTERNAL_SECRET_NEXT");
 
   const receivedSecret = request.headers.get("x-booking-secret");
 

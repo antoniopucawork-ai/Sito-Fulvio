@@ -26,6 +26,6 @@ test.each([
   expect(fetch).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: label }));
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ token, response });
-  expect(fetch.mock.calls[0][0]).toBe("/api/respond-booking-proposal");
+  expect(fetch.mock.calls[0][0]).toBe("/.netlify/functions/respond-booking-proposal");
   expect(screen.getByRole("status")).toHaveTextContent(message);
 });
