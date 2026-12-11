@@ -16,6 +16,9 @@ const json = (body, status = 200) =>
 async function sendConfirmation(booking) {
   const mode = process.env.BOOKING_CONFIRMATION_EMAIL_MODE;
   if (mode !== "test" && mode !== "live") return "disabled";
+  if (mode === "test" && String(booking.id) !== process.env.BOOKING_CONFIRMATION_TEST_BOOKING_ID) {
+    return "disabled";
+  }
 
   const from = process.env.BOOKING_CONFIRMATION_SMTP_USER?.trim();
   const appPassword = process.env.BOOKING_CONFIRMATION_SMTP_PASSWORD;

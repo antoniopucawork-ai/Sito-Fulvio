@@ -106,6 +106,7 @@ test("un errore del provider lascia l'appuntamento confermato con esito email di
 test("in modalità test invia esclusivamente al destinatario configurato", async () => {
   vi.stubEnv("BOOKING_CONFIRMATION_EMAIL_MODE", "test");
   vi.stubEnv("BOOKING_CONFIRMATION_TEST_EMAIL", "collaudo@example.invalid");
+  vi.stubEnv("BOOKING_CONFIRMATION_TEST_BOOKING_ID", String(booking.id));
   expect(await (await handler(request())).json()).toEqual({ success: true, emailStatus: "accepted" });
   expect(smtp.sendMail.mock.calls[0][0].envelope.to).toEqual(["collaudo@example.invalid"]);
 });
@@ -113,5 +114,13 @@ test("in modalità test invia esclusivamente al destinatario configurato", async
 test("se manca la password per app l'appuntamento resta confermato e non parte alcuna email", async () => {
   vi.stubEnv("BOOKING_CONFIRMATION_SMTP_PASSWORD", "");
   expect(await (await handler(request())).json()).toEqual({ success: true, emailStatus: "failed" });
+  expect(smtp.createTransport).not.toHaveBeenCalled();
+});
+
+test("in modalità test non invia conferme per prenotazioni diverse da quella sintetica", async () => {
+  vi.stubEnv("BOOKING_CONFIRMATION_EMAIL_MODE", "test");
+  vi.stubEnv("BOOKING_CONFIRMATION_TEST_EMAIL", "collaudo@example.invalid");
+  vi.stubEnv("BOOKING_CONFIRMATION_TEST_BOOKING_ID", "123");
+  expect(await (await handler(request())).json()).toEqual({ success: true, emailStatus: "disabled" });
   expect(smtp.createTransport).not.toHaveBeenCalled();
 });
