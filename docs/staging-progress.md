@@ -99,3 +99,5 @@ Fulvio ha scelto personalmente la password per l'account dello studio e ha effet
 ### Collaudo della conferma da iCloud
 
 La prova in produzione ha confermato soltanto la richiesta sintetica #16. Il gestionale ha segnalato che l'invio non era verificato. Il deploy precedente è stato ripristinato e l'API di disponibilità risponde 200. La modalità di conferma automatica è disattivata e il nuovo segreto resta protetto. L'esito di recapito è in attesa di verifica nella casella dello studio. La diagnostica locale distingue configurazione incompleta, codice SMTP e rifiuto del destinatario, senza registrare credenziali, indirizzi o testo delle email.
+
+La verifica SMTP successiva ha raggiunto iCloud dalla funzione Netlify e ha ottenuto `EAUTH 535` durante l'autenticazione. La verifica non ha inviato messaggi. Il deploy diagnostico temporaneo è stato ritirato e l'API di disponibilità risponde 200 sul deploy precedente. Per riaprire il collaudo, sostituire il segreto con una password per app creata dall'account Apple che gestisce la casella dello studio.
