@@ -1,6 +1,6 @@
 import { isResendTestRecipient } from "./resendTestRecipient.mjs";
 
-const RESEND_API_URL = "https://api.resend.com/emails";
+import { getResendConfiguration, sendResendEmail } from "./resendEmail.mjs";
 
 const isValidProposalUrl = (value, mode) => {
   try {
@@ -42,16 +42,14 @@ export const sendBookingProposalEmail = async ({
     return { status: "disabled" };
   }
 
-  const apiKey = process.env.RESEND_API_KEY;
-  const sender = process.env.BOOKING_SENDER_EMAIL;
+  const configuration = getResendConfiguration(mode);
 
   const testRecipient = process.env.BOOKING_PROPOSAL_TEST_EMAIL;
 
   const destination = mode === "test" ? testRecipient : recipient;
 
   if (
-    !apiKey ||
-    !sender ||
+    !configuration ||
     !destination ||
     (mode === "test" && !isResendTestRecipient(destination)) ||
     typeof idempotencyKey !== "string" ||
@@ -61,12 +59,6 @@ export const sendBookingProposalEmail = async ({
   ) {
     console.error("Configurazione email proposta non valida.");
 
-    return { status: "configuration_error" };
-  }
-
-  // Il dominio di prova Resend non deve
-  // essere utilizzato per invii reali.
-  if (mode === "live" && /@resend\.dev(?:>|$)/i.test(sender.trim())) {
     return { status: "configuration_error" };
   }
 
@@ -127,56 +119,7 @@ export const sendBookingProposalEmail = async ({
     .join("\n")
     .trim();
 
-  try {
-    const response = await fetch(RESEND_API_URL, {
-      method: "POST",
-      redirect: "error",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        "Idempotency-Key": idempotencyKey,
-      },
-      body: JSON.stringify({
-        from: sender,
-        to: [destination],
-        subject,
-        text: message,
-      }),
-      signal: AbortSignal.timeout(10000),
-    });
-
-    if (response.ok) {
-      const result = await response.json().catch(() => null);
-
-      if (typeof result?.id === "string") {
-        return {
-          status: "accepted_by_provider",
-          emailId: result.id,
-        };
-      }
-
-      return { status: "uncertain" };
-    }
-
-    console.error("Resend ha restituito HTTP:", response.status);
-
-    // Un rifiuto definitivo è diverso
-    // da un timeout o errore temporaneo.
-    if (
-      response.status >= 400 &&
-      response.status < 500 &&
-      ![408, 409, 429].includes(response.status)
-    ) {
-      return { status: "rejected_by_provider" };
-    }
-
-    return { status: "uncertain" };
-  } catch (error) {
-    console.error(
-      "Esito invio email non verificabile:",
-      error instanceof Error ? error.name : "Errore sconosciuto",
-    );
-
-    return { status: "uncertain" };
-  }
+  return sendResendEmail(configuration, {
+    to: destination, subject, text: message, idempotencyKey,
+  });
 };

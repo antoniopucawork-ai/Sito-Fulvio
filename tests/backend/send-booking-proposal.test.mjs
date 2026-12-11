@@ -13,6 +13,7 @@ beforeEach(() => {
   vi.stubEnv("BOOKING_PROPOSAL_PUBLIC_ORIGIN", "http://127.0.0.1:5555");
   vi.stubEnv("BOOKING_PROPOSAL_TEST_EMAIL", "delivered+fixture@resend.dev");
   vi.stubEnv("BOOKING_SENDER_EMAIL", "sender@example.invalid");
+  vi.stubEnv("BOOKING_REPLY_TO_EMAIL", "studio@example.invalid");
   vi.stubEnv("RESEND_API_KEY", "synthetic-not-a-key");
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -30,6 +31,7 @@ test("sends a fragment-only token and uses only its hash in both RPC calls", asy
   expect(result.status).toBe(200);
   const message = JSON.parse(mockFetch.mock.calls[0][1].body);
   expect(message.to).toEqual(["delivered+fixture@resend.dev"]);
+  expect(message.reply_to).toBe("studio@example.invalid");
   const token = message.text.match(/\/prenotazioni\/proposta#token=([a-f0-9]{64})/)?.[1];
   expect(token).toBeDefined();
   const hash = createHash("sha256").update(token).digest("hex");

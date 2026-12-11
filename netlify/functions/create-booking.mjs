@@ -1,5 +1,6 @@
 import { validateBooking } from "./_lib/bookingValidation.mjs";
 import { sendNewBookingNotification } from "./_lib/bookingEmails.mjs";
+import { sendBookingReceipt } from "./_lib/bookingCustomerEmails.mjs";
 
 const MAX_BODY_SIZE = 10_000;
 
@@ -170,23 +171,15 @@ export default async function handler(request) {
     // Un eventuale errore email non deve
     // trasformarla in una richiesta fallita.
 
-    try {
-      const emailSent = await sendNewBookingNotification(
-        booking,
-        result.bookingId,
-      );
-
-      if (!emailSent) {
-        console.warn(
-          "Prenotazione salvata, ma notifica email non inviata.",
-          result.bookingId,
-        );
-      }
-    } catch (emailError) {
-      console.error(
-        "Prenotazione salvata, ma notifica email fallita:",
-        emailError instanceof Error ? emailError.message : "Errore sconosciuto",
-      );
+    const [studioDelivery, customerDelivery] = await Promise.allSettled([
+      sendNewBookingNotification(booking, result.bookingId),
+      sendBookingReceipt(booking, result.bookingId),
+    ]);
+    if (studioDelivery.status === "rejected" || !studioDelivery.value) {
+      console.warn("Notifica allo studio non verificata.", result.bookingId);
+    }
+    if (customerDelivery.status === "rejected" || customerDelivery.value === "failed") {
+      console.warn("Ricevuta al cliente non verificata.", result.bookingId);
     }
 
     // ========================================

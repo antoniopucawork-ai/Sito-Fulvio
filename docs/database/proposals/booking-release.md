@@ -26,14 +26,15 @@ Il responsabile del rilascio è Antonio. Tutte le azioni sui provider, dalla cre
 
 Netlify richiede configurazione nel contesto effettivamente usato dal deploy. Impostare variabili sul singolo progetto per impedire eredità tra sito privato e produzione. Applicare le modifiche con un nuovo deploy e verificare il comportamento del suo URL immutabile prima di pubblicarlo. Nessun segreto sotto prefisso `VITE_`. Controllare che `verify_jwt=false` sia applicato solo a `create-booking`. L'handler autentica con `x-booking-secret` prima di leggere il corpo. Lasciare invariati i meccanismi Auth di produzione. [Variabili Netlify](https://docs.netlify.com/build/environment-variables/get-started/) · [Autorizzazione Supabase Edge](https://supabase.com/docs/guides/functions/auth-headers) · [Chiavi Supabase moderne](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys)
 
-## Email di conferma dall'account iCloud dello studio
+## Notifiche transazionali Resend
 
-La conferma dal gestionale invia al cliente la data, l'orario definitivo e la modalità. Per una proposta alternativa accettata, la mail parte solo dopo la conferma dello studio. La modalità iCloud vale per le email di conferma.
+Tutte le email di prenotazione partono dalle Netlify Functions tramite l'API Resend. Supabase registra le richieste, convalida Turnstile e applica le autorizzazioni e le transizioni. Le Edge Functions non spediscono email.
 
-- In Netlify, nel contesto di deploy previsto con disponibilità per Functions, impostare `BOOKING_CONFIRMATION_SMTP_USER` all'indirizzo iCloud dello studio. Salvare la password per app Apple come variabile Secret `BOOKING_CONFIRMATION_SMTP_PASSWORD`.
-- Per il collaudo isolato, impostare `BOOKING_CONFIRMATION_EMAIL_MODE=test` e `BOOKING_CONFIRMATION_TEST_EMAIL` a una casella controllata autorizzata. Impostare `BOOKING_CONFIRMATION_TEST_BOOKING_ID` all’identificativo della sola prenotazione sintetica e controllare mittente, consegna, data e orario. La configurazione usa SMTP sulla porta 587 con STARTTLS obbligatorio.
-- Dopo il collaudo, impostare `BOOKING_CONFIRMATION_EMAIL_MODE=live` per inviare all'indirizzo registrato nella prenotazione. Il valore `disabled` sospende solo queste email e il gestionale segnala allo studio di avvisare il cliente.
-- Un errore SMTP lascia l'appuntamento confermato e il gestionale segnala che l'invio va verificato. Il comando non invia nuovamente per appuntamenti già confermati.
+- Il mittente di produzione usa il sottodominio verificato `notifiche.studiomartello.eu`. Impostare `BOOKING_REPLY_TO_EMAIL` e `BOOKING_NOTIFICATION_EMAIL` alla casella dello studio concordata.
+- `BOOKING_CUSTOMER_EMAIL_MODE` controlla la ricevuta della richiesta al cliente e l'email dopo la conferma. La conferma ordinaria comunica l'approvazione. Dopo una proposta accettata, la conferma manuale comunica l'orario alternativo definitivo.
+- La notifica allo studio e l'invio della proposta conservano i rispettivi modi `BOOKING_NOTIFICATION_EMAIL_MODE` e `BOOKING_PROPOSAL_EMAIL_MODE`. In modalità `test` utilizzare esclusivamente gli indirizzi del simulatore Resend. Per le ricevute e le conferme di test impostare `BOOKING_CUSTOMER_TEST_EMAIL`.
+- Prima dell'attivazione, collaudare un invio isolato verso la casella controllata concordata. Usare dati sintetici per verificare ricezione, notifica allo studio, approvazione, proposta e conferma definitiva. Registrare separatamente lo stato Delivered e la presenza in casella.
+- La decisione del gestionale viene registrata prima dell'invio. Un errore email non annulla la prenotazione. Il gestionale avvisa lo studio quando l'invio della conferma non è verificato.
 
 ## Preproduzione privata a costo zero
 

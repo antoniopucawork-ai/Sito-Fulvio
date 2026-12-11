@@ -1,9 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import handler from "../../netlify/functions/confirm-booking.mjs";
 
-const smtp = vi.hoisted(() => ({ createTransport: vi.fn(), sendMail: vi.fn() }));
-vi.mock("nodemailer", () => ({ default: { createTransport: smtp.createTransport } }));
-
 const TOKEN = "synthetic-access-token";
 const PUBLIC_KEY = "sb_publishable_synthetic";
 const booking = {
@@ -23,22 +20,30 @@ const request = (confirmProposal = false) => new Request("https://site.example.i
 let activeAdmin;
 let confirmed;
 let bookingRequests;
+let sentEmails;
+let resendStatus;
 
 beforeEach(() => {
   vi.stubEnv("SUPABASE_URL", "https://supabase.example.invalid");
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", PUBLIC_KEY);
-  vi.stubEnv("BOOKING_CONFIRMATION_EMAIL_MODE", "live");
-  vi.stubEnv("BOOKING_CONFIRMATION_SMTP_USER", "fulvio@icloud.com");
-  vi.stubEnv("BOOKING_CONFIRMATION_SMTP_PASSWORD", "synthetic-app-password");
+  vi.stubEnv("BOOKING_CUSTOMER_EMAIL_MODE", "live");
+  vi.stubEnv("BOOKING_SENDER_EMAIL", "prenotazioni@notifiche.example.invalid");
+  vi.stubEnv("BOOKING_REPLY_TO_EMAIL", "studio@example.invalid");
+  vi.stubEnv("RESEND_API_KEY", "synthetic-provider-key");
   activeAdmin = true;
   confirmed = false;
-  smtp.createTransport.mockReset().mockReturnValue({ sendMail: smtp.sendMail });
-  smtp.sendMail.mockReset().mockResolvedValue({ accepted: [booking.email] });
+  sentEmails = [];
   bookingRequests = [];
+  resendStatus = 200;
 
   vi.stubGlobal("fetch", vi.fn(async (input, options) => {
     const url = new URL(input);
     const headers = new Headers(options.headers);
+    if (url.origin === "https://api.resend.com") {
+      sentEmails.push({ headers, email: JSON.parse(options.body) });
+      return Response.json(resendStatus === 200 ? { id: "email-test" } : {}, { status: resendStatus });
+    }
+
     expect(url.origin).toBe("https://supabase.example.invalid");
     expect(headers.get("apikey")).toBe(PUBLIC_KEY);
     expect(headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
@@ -72,55 +77,52 @@ afterEach(() => {
 test("invia solo all'indirizzo salvato e non invia di nuovo dopo la prima conferma", async () => {
   expect(await (await handler(request())).json()).toEqual({ success: true, emailStatus: "accepted" });
   expect((await handler(request())).status).toBe(409);
-  expect(smtp.createTransport).toHaveBeenCalledWith(expect.objectContaining({
-    host: "smtp.mail.me.com", port: 587, requireTLS: true,
-    auth: { user: "fulvio@icloud.com", pass: "synthetic-app-password" },
-  }));
-  expect(smtp.sendMail).toHaveBeenCalledTimes(1);
-  const message = smtp.sendMail.mock.calls[0][0];
-  expect(message.from.address).toBe("fulvio@icloud.com");
-  expect(message.envelope.to).toEqual([booking.email]);
-  expect(message.text).toContain("08/01/2030");
+  expect(sentEmails).toHaveLength(1);
+  expect(sentEmails[0].email).toMatchObject({
+    from: "prenotazioni@notifiche.example.invalid",
+    to: [booking.email],
+    reply_to: "studio@example.invalid",
+  });
+  expect(sentEmails[0].email.text).toContain("08/01/2030");
+  expect(sentEmails[0].headers.get("idempotency-key")).toBe("booking-confirmation/7");
 });
 
 test("comunica l'orario definitivo dell'alternativa, non l'orario originario", async () => {
   expect(await (await handler(request(true))).json()).toEqual({ success: true, emailStatus: "accepted" });
-  expect(smtp.sendMail.mock.calls[0][0].text).toContain("09/01/2030");
-  expect(smtp.sendMail.mock.calls[0][0].text).toContain("10:00");
+  expect(sentEmails[0].email.text).toContain("09/01/2030");
+  expect(sentEmails[0].email.text).toContain("10:00");
 });
 
 test("una sessione senza ruolo non può confermare né inviare", async () => {
   activeAdmin = false;
   expect((await handler(request())).status).toBe(403);
   expect(bookingRequests).toHaveLength(0);
-  expect(smtp.sendMail).not.toHaveBeenCalled();
+  expect(sentEmails).toHaveLength(0);
 });
 
 test("un errore del provider lascia l'appuntamento confermato con esito email distinto", async () => {
-  smtp.sendMail.mockRejectedValueOnce(new Error("Errore SMTP simulato"));
+  resendStatus = 503;
   const response = await handler(request());
   expect(await response.json()).toEqual({ success: true, emailStatus: "failed" });
   expect(confirmed).toBe(true);
 });
 
-test("in modalità test invia esclusivamente al destinatario configurato", async () => {
-  vi.stubEnv("BOOKING_CONFIRMATION_EMAIL_MODE", "test");
-  vi.stubEnv("BOOKING_CONFIRMATION_TEST_EMAIL", "collaudo@example.invalid");
-  vi.stubEnv("BOOKING_CONFIRMATION_TEST_BOOKING_ID", String(booking.id));
+test("in modalità test usa solo il simulatore Resend configurato", async () => {
+  vi.stubEnv("BOOKING_CUSTOMER_EMAIL_MODE", "test");
+  vi.stubEnv("BOOKING_CUSTOMER_TEST_EMAIL", "delivered+fixture@resend.dev");
   expect(await (await handler(request())).json()).toEqual({ success: true, emailStatus: "accepted" });
-  expect(smtp.sendMail.mock.calls[0][0].envelope.to).toEqual(["collaudo@example.invalid"]);
+  expect(sentEmails[0].email.to).toEqual(["delivered+fixture@resend.dev"]);
 });
 
-test("se manca la password per app l'appuntamento resta confermato e non parte alcuna email", async () => {
-  vi.stubEnv("BOOKING_CONFIRMATION_SMTP_PASSWORD", "");
+test("in modalità test rifiuta una casella reale", async () => {
+  vi.stubEnv("BOOKING_CUSTOMER_EMAIL_MODE", "test");
+  vi.stubEnv("BOOKING_CUSTOMER_TEST_EMAIL", "casella@example.invalid");
   expect(await (await handler(request())).json()).toEqual({ success: true, emailStatus: "failed" });
-  expect(smtp.createTransport).not.toHaveBeenCalled();
+  expect(sentEmails).toHaveLength(0);
 });
 
-test("in modalità test non invia conferme per prenotazioni diverse da quella sintetica", async () => {
-  vi.stubEnv("BOOKING_CONFIRMATION_EMAIL_MODE", "test");
-  vi.stubEnv("BOOKING_CONFIRMATION_TEST_EMAIL", "collaudo@example.invalid");
-  vi.stubEnv("BOOKING_CONFIRMATION_TEST_BOOKING_ID", "123");
-  expect(await (await handler(request())).json()).toEqual({ success: true, emailStatus: "disabled" });
-  expect(smtp.createTransport).not.toHaveBeenCalled();
+test("senza Reply-To valido la conferma resta salvata e non parte alcuna email", async () => {
+  vi.stubEnv("BOOKING_REPLY_TO_EMAIL", "");
+  expect(await (await handler(request())).json()).toEqual({ success: true, emailStatus: "failed" });
+  expect(sentEmails).toHaveLength(0);
 });

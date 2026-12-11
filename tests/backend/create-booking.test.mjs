@@ -18,6 +18,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2030-01-07T09:00:00Z"));
   vi.stubEnv("BOOKING_SUBMISSION_ENABLED", "true");
+  vi.stubEnv("BOOKING_CUSTOMER_EMAIL_MODE", "disabled");
   vi.stubEnv("SUPABASE_URL", "https://supabase.example.invalid");
   vi.stubEnv("BOOKING_INTERNAL_SECRET", "internal-test-placeholder");
   notification.mockReset().mockResolvedValue(true);
@@ -91,4 +92,35 @@ describe("creazione: confine Netlify con Edge e email simulati", () => {
     expect((await response.json()).status).toBe("pending");
     expect(notification).toHaveBeenCalledTimes(1);
   });
+  test("dopo il salvataggio invia la ricevuta al cliente e avvisa lo studio", async () => {
+    vi.stubEnv("BOOKING_CUSTOMER_EMAIL_MODE", "live");
+    vi.stubEnv("BOOKING_SENDER_EMAIL", "prenotazioni@notifiche.example.invalid");
+    vi.stubEnv("BOOKING_REPLY_TO_EMAIL", "studio@example.invalid");
+    vi.stubEnv("RESEND_API_KEY", "synthetic-resend-key");
+    fetchMock.mockResolvedValueOnce(Response.json({ success: true, bookingId: 7 }))
+      .mockResolvedValueOnce(Response.json({ id: "receipt-test" }));
+    expect((await handler(request())).status).toBe(201);
+    expect(notification).toHaveBeenCalledWith(expect.objectContaining({ email: "cliente@example.invalid" }), 7);
+    const [url, options] = fetchMock.mock.calls[1];
+    expect(url).toBe("https://api.resend.com/emails");
+    expect(JSON.parse(options.body)).toMatchObject({
+      to: ["cliente@example.invalid"], reply_to: "studio@example.invalid",
+      subject: "Richiesta di appuntamento ricevuta - Studio Martello",
+    });
+    expect(options.headers["Idempotency-Key"]).toBe("booking-receipt/7");
+  });
+
+  test("un errore Resend sulla ricevuta non annulla la richiesta registrata", async () => {
+    vi.stubEnv("BOOKING_CUSTOMER_EMAIL_MODE", "live");
+    vi.stubEnv("BOOKING_SENDER_EMAIL", "prenotazioni@notifiche.example.invalid");
+    vi.stubEnv("BOOKING_REPLY_TO_EMAIL", "studio@example.invalid");
+    vi.stubEnv("RESEND_API_KEY", "synthetic-resend-key");
+    fetchMock.mockResolvedValueOnce(Response.json({ success: true, bookingId: 7 }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }));
+    const response = await handler(request());
+    expect(response.status).toBe(201);
+    expect((await response.json()).status).toBe("pending");
+    expect(notification).toHaveBeenCalledOnce();
+  });
+
 });
