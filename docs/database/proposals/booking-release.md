@@ -26,6 +26,15 @@ Il responsabile del rilascio è Antonio. Tutte le azioni sui provider, dalla cre
 
 Netlify richiede configurazione nel contesto effettivamente usato dal deploy. Impostare variabili sul singolo progetto per impedire eredità tra sito privato e produzione. Applicare le modifiche con un nuovo deploy e verificare il comportamento del suo URL immutabile prima di pubblicarlo. Nessun segreto sotto prefisso `VITE_`. Controllare che `verify_jwt=false` sia applicato solo a `create-booking`. L'handler autentica con `x-booking-secret` prima di leggere il corpo. Lasciare invariati i meccanismi Auth di produzione. [Variabili Netlify](https://docs.netlify.com/build/environment-variables/get-started/) · [Autorizzazione Supabase Edge](https://supabase.com/docs/guides/functions/auth-headers) · [Chiavi Supabase moderne](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys)
 
+## Email di conferma dall'account iCloud dello studio
+
+La conferma dal gestionale invia al cliente la data, l'orario definitivo e la modalità. Per una proposta alternativa accettata, la mail parte solo dopo la conferma dello studio. La modalità iCloud vale per le email di conferma.
+
+- In Netlify, solo nel contesto e nell'ambito Functions interessato, impostare `BOOKING_CONFIRMATION_SMTP_USER` all'indirizzo iCloud dello studio. Salvare la password per app Apple come variabile Secret `BOOKING_CONFIRMATION_SMTP_PASSWORD`.
+- Per il collaudo isolato, impostare `BOOKING_CONFIRMATION_EMAIL_MODE=test` e `BOOKING_CONFIRMATION_TEST_EMAIL` a una casella controllata autorizzata. Usare una prenotazione sintetica e controllare mittente, consegna, data e orario. La configurazione usa SMTP sulla porta 587 con STARTTLS obbligatorio.
+- Dopo il collaudo, impostare `BOOKING_CONFIRMATION_EMAIL_MODE=live` per inviare all'indirizzo registrato nella prenotazione. Il valore `disabled` sospende solo queste email e il gestionale segnala allo studio di avvisare il cliente.
+- Un errore SMTP lascia l'appuntamento confermato e il gestionale segnala che l'invio va verificato. Il comando non invia nuovamente per appuntamenti già confermati.
+
 ## Preproduzione privata a costo zero
 
 1. Usare un progetto Netlify distinto su un team con piano Free a crediti, impostato **Private** e accessibile ad Antonio come Team Owner. Scegliere un hostname stabile `*.netlify.app` solo per questo sito. Il Free a crediti documenta 300 crediti/mese con limite rigido. Verificare visibilità e saldo nel pannello. Riservare circa 60 crediti considerando tre pubblicazioni da 15 crediti e margine per richieste e funzioni. I team legacy possono avere condizioni diverse. Controllare in una finestra anonima home, URL del deploy, `/admin`, `/api/get-availability` e `/.netlify/functions/create-booking`: l'accesso deve essere bloccato dalla protezione Netlify prima di abilitare il modulo privato. [Visibilità Netlify](https://docs.netlify.com/manage/security/secure-access-to-sites/project-visibility/) · [Crediti Netlify](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/credit-based-pricing-plans/)

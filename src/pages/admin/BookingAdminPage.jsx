@@ -35,6 +35,24 @@ const BOOKING_FIELDS = `
   proposal_status
 `;
 
+async function postAdminFunction(name, userId, payload, current) {
+  const { data: { session }, error } = await supabase.auth.getSession();
+  if (!current()) return null;
+  if (error || !session?.access_token || session.user?.id !== userId) {
+    throw new Error("Sessione scaduta. Effettua nuovamente l'accesso.");
+  }
+
+  const response = await fetch(`/.netlify/functions/${name}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.access_token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  return { response, result: await response.json().catch(() => null) };
+}
+
 // ==========================================
 // COMPONENTE PRINCIPALE
 // ==========================================
@@ -363,35 +381,41 @@ const BookingAdminPage = () => {
       const user = await requireAdmin();
       if (!current()) return false;
 
-      // ======================================
-      // 3. PREPARAZIONE AGGIORNAMENTO
-      // ======================================
+      if (newStatus === "confirmed") {
+        const outcome = await postAdminFunction("confirm-booking", user.id, {
+          bookingId: Number(bookingId),
+          confirmProposal,
+        }, current);
+        if (!current() || !outcome) return false;
+        const { response, result } = outcome;
+        if (!response.ok || !result?.success) {
+          throw new Error(result?.message || "Impossibile confermare. Aggiorna l'elenco per verificare lo stato.");
+        }
 
-      const now = new Date().toISOString();
+        if (result.emailStatus === "accepted") {
+          setBookingActionSuccess("Appuntamento confermato. Email di conferma presa in carico.");
+        } else {
+          setBookingActionSuccess("Appuntamento confermato.");
+          setBookingActionError(result.emailStatus === "disabled"
+            ? "L'invio automatico della conferma è disattivato. Avvisa il cliente."
+            : "Invio della conferma non verificato. Controlla l'esito prima di contattare il cliente.");
+        }
+        await loadBookings();
+        return true;
+      }
 
       const updates = {
-        status: newStatus,
-
-        updated_at: now,
-
-        approved_by: newStatus === "confirmed" ? user.id : null,
-
-        approved_at: newStatus === "confirmed" ? now : null,
+        status: "rejected",
+        updated_at: new Date().toISOString(),
+        approved_by: null,
+        approved_at: null,
       };
-
-      // ======================================
-      // 4. AGGIORNAMENTO DATABASE
-      // ======================================
-
-      const { data, error } = confirmProposal && newStatus === "confirmed"
-        ? await supabase.rpc("confirm_accepted_booking_proposal", { p_booking_id: Number(bookingId) })
-        : await supabase
-          .from("bookings")
-          .update(updates)
-          .eq("id", bookingId)
-          .eq("status", "pending")
-          .select("id, status")
-          .maybeSingle();
+      const { data, error } = await supabase.from("bookings")
+        .update(updates)
+        .eq("id", bookingId)
+        .eq("status", "pending")
+        .select("id, status")
+        .maybeSingle();
 
       if (!current()) return false;
 
@@ -427,27 +451,12 @@ const BookingAdminPage = () => {
         );
       }
 
-      // ======================================
-      // 6. AGGIORNAMENTO INTERFACCIA
-      // ======================================
-
-      if (!confirmProposal) {
-        setBookings((previousBookings) =>
-          previousBookings.map((booking) =>
-            booking.id === data.id ? { ...booking, ...updates } : booking,
-          ),
-        );
-      }
-
-      // ======================================
-      // 7. MESSAGGIO DI CONFERMA
-      // ======================================
-
-      if (newStatus === "confirmed") {
-        setBookingActionSuccess("Appuntamento confermato correttamente.");
-      } else {
-        setBookingActionSuccess("Richiesta rifiutata correttamente.");
-      }
+      setBookings((previousBookings) =>
+        previousBookings.map((booking) =>
+          booking.id === data.id ? { ...booking, ...updates } : booking,
+        ),
+      );
+      setBookingActionSuccess("Richiesta rifiutata correttamente.");
 
       // ======================================
       // 8. SINCRONIZZAZIONE DATABASE
@@ -507,35 +516,11 @@ const BookingAdminPage = () => {
     try {
       const user = await requireAdmin();
       if (!current()) return false;
-      // Recupera la sessione corrente.
-      const {
-        data: { session },
-        error: sessionError,
-      } = await supabase.auth.getSession();
-
-      if (!current()) return false;
-      if (sessionError || !session?.access_token || session.user?.id !== user.id) {
-        throw new Error("Sessione scaduta. Effettua nuovamente l'accesso.");
-      }
-
-      // Invia la proposta al backend protetto.
-      const response = await fetch("/.netlify/functions/propose-booking", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify(send ? { action: "send", bookingId: Number(bookingId) } : {
-          bookingId: Number(bookingId),
-          proposedDate,
-          proposedTime,
-          proposalNote,
-        }),
-      });
-
-      const result = await response.json().catch(() => null);
-
-      if (!current()) return false;
+      const outcome = await postAdminFunction("propose-booking", user.id, send
+        ? { action: "send", bookingId: Number(bookingId) }
+        : { bookingId: Number(bookingId), proposedDate, proposedTime, proposalNote }, current);
+      if (!current() || !outcome) return false;
+      const { response, result } = outcome;
       if (!response.ok || !result?.success) {
         if (send) await loadBookings();
         throw new Error(result?.message || "Impossibile elaborare la proposta.");
