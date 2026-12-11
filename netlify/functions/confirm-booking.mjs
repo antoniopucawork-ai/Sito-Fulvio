@@ -21,9 +21,16 @@ async function sendConfirmation(booking) {
   }
 
   const from = process.env.BOOKING_CONFIRMATION_SMTP_USER?.trim();
-  const appPassword = process.env.BOOKING_CONFIRMATION_SMTP_PASSWORD;
+  const appPassword = process.env.BOOKING_CONFIRMATION_SMTP_PASSWORD?.trim();
   const to = (mode === "test" ? process.env.BOOKING_CONFIRMATION_TEST_EMAIL : booking.email)?.trim();
-  if (!from || !SINGLE_ADDRESS.test(from) || !appPassword || !to || !SINGLE_ADDRESS.test(to)) {
+  const senderConfigured = Boolean(from && SINGLE_ADDRESS.test(from));
+  const recipientConfigured = Boolean(to && SINGLE_ADDRESS.test(to));
+  if (!senderConfigured || !appPassword || !recipientConfigured) {
+    console.error("Configurazione email di conferma incompleta.", {
+      senderConfigured,
+      passwordConfigured: Boolean(appPassword),
+      recipientConfigured,
+    });
     return "failed";
   }
 
@@ -62,8 +69,13 @@ async function sendConfirmation(booking) {
     });
     if (result.accepted?.length === 1) return "accepted";
     console.error("iCloud Mail non ha accettato l'email di conferma.");
-  } catch {
-    console.error("Esito dell'email di conferma iCloud non verificabile.");
+  } catch (error) {
+    const code = typeof error?.code === "string" && /^E[A-Z]{2,20}$/.test(error.code)
+      ? error.code
+      : null;
+    const responseCode = Number.isInteger(error?.responseCode) &&
+      error.responseCode >= 400 && error.responseCode <= 599 ? error.responseCode : null;
+    console.error("Esito dell'email di conferma iCloud non verificabile.", { code, responseCode });
   }
 
   return "failed";

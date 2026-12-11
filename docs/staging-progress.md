@@ -95,3 +95,7 @@ Produzione attiva su https://www.studiomartello.eu, deploy 6b1a6c6f567c55567cfb4
 ### Consegna del gestionale a Fulvio
 
 Fulvio ha scelto personalmente la password per l'account dello studio e ha effettuato il primo accesso al gestionale. Supabase ha confermato una sessione amministrativa attiva. Con autorizzazione esplicita, il ruolo amministratore di Antonio è stato rimosso dopo averne salvato l'assegnazione nel backup privato. Verificato che Fulvio è l'unico amministratore del gestionale e che l'account di Antonio è ancora registrato.
+
+### Collaudo della conferma da iCloud
+
+La prova in produzione ha confermato soltanto la richiesta sintetica #16. Il gestionale ha segnalato che l'invio non era verificato. Il deploy precedente è stato ripristinato e l'API di disponibilità risponde 200. La modalità di conferma automatica è disattivata e il nuovo segreto resta protetto. L'esito di recapito è in attesa di verifica nella casella dello studio. La diagnostica locale distingue configurazione incompleta, codice SMTP e rifiuto del destinatario, senza registrare credenziali, indirizzi o testo delle email.
