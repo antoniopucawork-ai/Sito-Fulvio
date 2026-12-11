@@ -91,3 +91,7 @@ Produzione attiva su https://www.studiomartello.eu, deploy 6b1a6c6f567c55567cfb4
 - Supabase registra un solo amministratore, con account confermato e uno storico di accesso. Il collaudo del 10 dicembre documenta Turnstile reale, una nuova richiesta, il rifiuto, una proposta consegnata al simulatore Resend, l'accettazione del cliente e la conferma manuale. Resend aveva segnato come consegnata anche la notifica di nuova richiesta allo studio. La consegna della proposta a una casella cliente reale resta da verificare. Conferma e rifiuto aggiornano il gestionale.
 - Con autorizzazione esplicita, rimosse esclusivamente le due richieste sintetiche documentate e il token associato dopo un backup selettivo locale protetto. Supabase conferma zero righe residue per gli identificativi di prova. L'API di disponibilità restituisce nuovamente lo slot in studio del 31 dicembre alle 09:00.
 - Il deploy di attesa documentato sopra risponde 200 sulla home e 503 sulla POST di prenotazione. Gli artefatti DNS, Edge e SQL sono conservati nel checkpoint privato.
+
+### Consegna del gestionale a Fulvio
+
+Fulvio ha scelto personalmente la password per l'account dello studio e ha effettuato il primo accesso al gestionale. Supabase ha confermato una sessione amministrativa attiva. Con autorizzazione esplicita, il ruolo amministratore di Antonio è stato rimosso dopo averne salvato l'assegnazione nel backup privato. Verificato che Fulvio è l'unico amministratore del gestionale e che l'account di Antonio è ancora registrato.
