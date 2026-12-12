@@ -170,3 +170,11 @@ La notifica contiene nominativo, riferimento prenotazione, data e ora della spec
 La RPC rifiuta i token usati o scaduti prima di qualsiasi invio. La chiave di idempotenza Resend identifica la singola risposta alla proposta. Il fallimento nella lettura dei dati o nell'invio viene registrato nei log senza esporre token o dati personali. Il cliente conserva la risposta positiva già registrata. Non sono previsti reinvii automatici: in caso di esito incerto occorre controllare Resend e i log prima di intervenire.
 
 Verifiche locali: 418 test superati, inclusi 18 test dell'handler con accettazione, rifiuto, token usato, errori HTTP Resend, timeout e lettura dati fallita. Lint, build frontend e packaging Netlify Functions superati. Audit delle dipendenze di produzione senza vulnerabilità note. Pubblicazione e collaudo hosted della nuova notifica in attesa di autorizzazione. Il deploy pubblico resta 6b1d05c173e303d1f640a1f8.
+
+### Tentativo di pubblicazione della notifica di risposta
+
+Antonio ha autorizzato esplicitamente push, integrazione main e pubblicazione del commit cb939e5ed2337745035e566aa009917fe43d4914. La scansione delle due revisioni da pubblicare ha controllato 167 blob, senza corrispondenze alle firme di credenziali verificate. Il push atomico di feature e main è riuscito.
+
+Il deploy automatico Netlify 6b1d09be69181ec71fbf2d1c è stato saltato con stato error, skipped=true e messaggio “Skipped due to account credit usage exceeded”. Nessun nuovo codice è stato pubblicato. Il sito pubblico conserva 6b1d05c173e303d1f640a1f8 dal commit aa55c5b. Prenotazioni HTTP 200 con TLS valido e disponibilità HTTP 200 verificate dopo il blocco.
+
+Le verifiche locali della nuova notifica restano superate: 418 test, lint, build, packaging Functions e audit produzione senza vulnerabilità note. Il collaudo hosted di accettazione, rifiuto, registrazione Supabase e duplicati non è eseguito per questa modifica, perché il candidato non è ancora distribuito. Occorre ripristinare il credito disponibile dell'account Netlify tramite il titolare o attendere il rinnovo della quota, quindi rilanciare il build di main e verificare commit_ref=cb939e5. Non sono state modificate configurazioni, quote o piani e non sono stati creati nuovi dati di prova.
