@@ -118,3 +118,28 @@ La verifica SMTP successiva ha raggiunto iCloud dalla funzione Netlify e ha otte
 - #18 creata dal modulo pubblico con Turnstile. Ricevuta cliente e notifica allo studio risultano Delivered. Inviata e consegnata la proposta per il 13 gennaio 2027 alle 11:00. L'accettazione dal collegamento sintetico ha lasciato la richiesta in attesa, poi la conferma manuale ha registrato il nuovo orario e prodotto la settima email E2E, anch'essa Delivered.
 - Nel messaggio definitivo è confermato il Reply-To e il testo riporta il 13 gennaio alle 11:00. La conferma richiede una sessione amministrativa e restituisce 401 senza sessione. Disponibilità e pagina pubblica rispondono 200, HTTPS è valido e l'apex reindirizza a www conservando il percorso.
 - In attesa della conferma di presenza nella casella di prova e dell'autorizzazione alla pulizia. Preparato backup locale protetto delle sole richieste sintetiche #16–#18 e del token associato. Il sorgente di rilascio è nel branch locale. Il ramo remoto `main` collegato a Netlify è ancora precedente al rilascio manuale.
+
+## Stabilizzazione del 12 dicembre 2026
+
+Il deploy pubblico è ancora `6b1c48abf61dc37c91cc7a0c`. Il codice applicativo e delle Functions nel checkout `600efe4` coincide con la copia usata per pubblicare il rilascio Resend `06e6192`. Antonio riferisce che Fulvio ha confermato e documentato tramite otto screenshot la ricezione di tutte le email di collaudo. Gli screenshot non sono allegati a questo checkout, quindi la ricezione è registrata come attestazione fornita da Antonio, distinta dalle evidenze Delivered già registrate.
+
+### Verifiche svolte
+
+- GitHub conferma `main=d54084a2` e `feature/sistema-prenotazioni=24efcdba`. Il branch locale include otto commit successivi. Il confronto complessivo con main comprende 40 commit e 123 file. Le correzioni rispetto al branch remoto riguardano 13 file. Main è antenato del candidato e consente un'integrazione fast-forward.
+- Backup completo Git verificato, metadati Netlify, elenco dei commit e confronto file conservati nel checkpoint privato di stabilizzazione del 12 dicembre. Nessun valore segreto è incluso nel verbale.
+- HTTPS valido, redirect HTTP a HTTPS e apex a www, pagina prenotazioni HTTP 200. Record MX OVHcloud presenti. Supabase espone la Edge create-booking v11. Il collaudo con Turnstile reale dell'11 dicembre resta l'evidenza del percorso completo. Il controllo server confronta il nome host restituito da Turnstile con quello configurato.
+- RLS attiva su bookings, admin_users e booking_proposal_tokens. È presente un solo amministratore, Fulvio, con account confermato. Nessun invio proposta è in stato sending. Le Functions amministrative e la Edge rifiutano le richieste prive di autorizzazione con HTTP 401. Una prenotazione vuota riceve HTTP 400.
+- I token sintetici precedenti risultano già consumati oppure assenti. Nessun token ancora utilizzabile per gli identificativi 12, 13, 16, 17 e 18. Il token della richiesta 18 è già usato e non richiede un'ulteriore revoca.
+- 408 test superati, lint e build superati in copia isolata. La scansione dei file tracciati non ha rilevato chiavi private, token provider o JWT secondo le firme controllate. I quattro file locali non tracciati restano esclusi dalla consegna.
+- L'audit delle dipendenze di produzione ha rilevato vulnerabilità in React Router 7.18.3. Preparato aggiornamento a 7.18.5 e relativa dipendenza transitiva. Dopo l'aggiornamento, audit produzione senza vulnerabilità note, 408 test, lint e build superati. L'aggiornamento non è ancora distribuito.
+
+### Rilascio e collaudo manuale da autorizzare
+
+1. Integrare il candidato verificato in main con fast-forward. Prima di attivare il deploy di produzione, ottenere la conferma di Antonio. Il deploy attuale resta il riferimento di ripristino.
+2. Registrare commit e nuovo ID deploy. Verificare HTTPS, home, prenotazioni, login Fulvio, disponibilità e rifiuto delle chiamate amministrative anonime.
+3. In diretta, Antonio invia una richiesta sintetica dalla pagina pubblica e controlla la ricevuta. Fulvio verifica la notifica nel gestionale e nella casella dello studio, approva e Antonio controlla la conferma. Una seconda richiesta esercita proposta, accettazione e conferma manuale dell'orario definitivo. Annotare Delivered e presenza in casella per gli invii nuovi.
+4. Le richieste sintetiche pregresse 16–18 e il token sono conservati in un backup selettivo privato. La pulizia deve selezionare solo ID e marcatori sintetici verificati. Le prenotazioni reali restano fuori dalla selezione.
+
+### Rollback
+
+Ripubblicare il deploy Resend funzionante `6b1c48abf61dc37c91cc7a0c` e verificare dominio, disponibilità e gestione amministrativa. Il nuovo candidato non richiede migrazioni database o variazioni dei provider. Per sospendere l'invio delle richieste è disponibile il deploy di attesa già documentato, da verificare prima dell'uso. Non ripristinare il database completo.
