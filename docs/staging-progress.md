@@ -143,3 +143,20 @@ Il deploy pubblico è ancora `6b1c48abf61dc37c91cc7a0c`. Il codice applicativo e
 ### Rollback
 
 Ripubblicare il deploy Resend funzionante `6b1c48abf61dc37c91cc7a0c` e verificare dominio, disponibilità e gestione amministrativa. Il nuovo candidato non richiede migrazioni database o variazioni dei provider. Per sospendere l'invio delle richieste è disponibile il deploy di attesa già documentato, da verificare prima dell'uso. Non ripristinare il database completo.
+
+## Pubblicazione autorizzata del 12 dicembre 2026
+
+Antonio ha autorizzato esplicitamente la pubblicazione del candidato aa55c5b sul repository pubblico, il fast-forward di main e il deploy Netlify. Prima del push sono stati esaminati 41 commit e 278 blob distinti della cronologia da pubblicare. Nessuna corrispondenza alle firme di chiavi private, token provider, JWT e password per app. Gli indirizzi presenti sono contatti professionali, destinatari di collaudo concordati e fixture. Nessun backup privato è tracciato.
+
+- GitHub main e feature sono stati portati ad aa55c5b731d51cea8d525e6a1c7158ad3b5014d3. Netlify ha compilato main e pubblicato il deploy 6b1d05c173e303d1f640a1f8, con commit_ref identico. Il deploy è ready e pubblicato.
+- Il rollback 6b1c48abf61dc37c91cc7a0c è stato verificato ready prima del rilascio ed è conservato. Per ripristinarlo, scegliere quel deploy nel pannello Netlify e ripubblicarlo. Verificare poi dominio, disponibilità e gestione amministrativa. Il database non richiede rollback.
+- Test automatici del candidato: 408 superati, lint e build superati, audit delle dipendenze di produzione senza vulnerabilità note. Il build Git di Netlify è terminato correttamente.
+- Verifica post-deploy: home, servizi, sicurezza, formazione, servizi per privati, contatti, prenotazioni, admin e pagina proposta HTTP 200 con TLS valido. Verificati anche i titoli renderizzati delle pagine principali e il caricamento del modulo dopo l'aggiornamento React Router. Redirect apex a www con percorso e query conservati.
+- La nuova richiesta sintetica #19 è stata inviata dal modulo pubblico con Turnstile reale e registrata. Resend mostra Delivered per ricevuta cliente 01a2695f-c063-7f3c-8931-6a898dba42b4 e notifica allo studio 01a2695f-c060-7a41-8017-6af78fd09f6c. Il recapito in casella di questi due nuovi messaggi è da confermare in diretta. La ricezione degli otto messaggi dell'11 dicembre è attestata da Antonio.
+- Le Functions amministrative confirm-booking e propose-booking rifiutano gli anonimi con 401. Anche la Edge rifiuta una chiamata senza segreto. Fulvio è l'unico amministratore confermato. Nessuna proposta è in stato sending. Il nuovo accesso interattivo di Fulvio e le decisioni amministrative sul nuovo deploy restano nella prova manuale in diretta.
+- Pulizia autorizzata completata sulle sole richieste sintetiche #16, #17, #18 e #19 e sul token associato. Backup selettivo locale protetto verificato prima della cancellazione. Contenuti confrontati con il backup dentro la transazione. Verificato che le altre prenotazioni non siano cambiate. Zero record e token residui per questi ID. Disponibilità delle 11:00 dell'11, 13 e 14 gennaio nuovamente presente.
+- Nessun aggiornamento DNS, cambio provider o modifica grafica.
+
+### Prova in diretta da registrare
+
+Antonio apre /prenotazioni e invia una nuova richiesta sintetica alla casella concordata. Fulvio accede a /admin con il proprio account, verifica la richiesta e la notifica allo studio, approva e controlla la conferma in casella. Una seconda richiesta consente di ripetere proposta, accettazione e conferma manuale dell'orario definitivo. Registrare gli identificativi e gli esiti prima della pulizia successiva. Le verifiche automatiche sopra non sostituiscono questo verbale interattivo.
