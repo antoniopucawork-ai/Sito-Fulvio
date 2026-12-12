@@ -160,3 +160,13 @@ Antonio ha autorizzato esplicitamente la pubblicazione del candidato aa55c5b sul
 ### Prova in diretta da registrare
 
 Antonio apre /prenotazioni e invia una nuova richiesta sintetica alla casella concordata. Fulvio accede a /admin con il proprio account, verifica la richiesta e la notifica allo studio, approva e controlla la conferma in casella. Una seconda richiesta consente di ripetere proposta, accettazione e conferma manuale dell'orario definitivo. Registrare gli identificativi e gli esiti prima della pulizia successiva. Le verifiche automatiche sopra non sostituiscono questo verbale interattivo.
+
+## Notifica allo studio della risposta alla proposta alternativa
+
+Modifica preparata dopo il collaudo del 12 dicembre. L'handler di risposta invoca la notifica Resend solo dopo il successo della RPC respond_to_booking_proposal. La RPC esistente registra accepted o declined e consuma il token in transazione, conservando la prenotazione pending. La conferma definitiva resta manuale.
+
+La notifica contiene nominativo, riferimento prenotazione, data e ora della specifica proposta, esito e link al gestionale. I dati provengono dal token già consumato e dalla prenotazione collegata. Usa BOOKING_NOTIFICATION_EMAIL_MODE, BOOKING_NOTIFICATION_EMAIL e la configurazione Resend esistente, incluso il Reply-To. Nessuna nuova variabile o modifica database è richiesta.
+
+La RPC rifiuta i token usati o scaduti prima di qualsiasi invio. La chiave di idempotenza Resend identifica la singola risposta alla proposta. Il fallimento nella lettura dei dati o nell'invio viene registrato nei log senza esporre token o dati personali. Il cliente conserva la risposta positiva già registrata. Non sono previsti reinvii automatici: in caso di esito incerto occorre controllare Resend e i log prima di intervenire.
+
+Verifiche locali: 418 test superati, inclusi 18 test dell'handler con accettazione, rifiuto, token usato, errori HTTP Resend, timeout e lettura dati fallita. Lint, build frontend e packaging Netlify Functions superati. Audit delle dipendenze di produzione senza vulnerabilità note. Pubblicazione e collaudo hosted della nuova notifica in attesa di autorizzazione. Il deploy pubblico resta 6b1d05c173e303d1f640a1f8.

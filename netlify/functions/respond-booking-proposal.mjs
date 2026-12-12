@@ -1,5 +1,6 @@
 import { supabaseServiceHeaders } from "./_lib/supabaseServiceHeaders.mjs";
 import { createHash } from "node:crypto";
+import { notifyBookingProposalResponse } from "./_lib/bookingProposalResponseEmails.mjs";
 
 const MAX_BODY_BYTES = 2048;
 const TOKEN_REGEX = /^[a-f0-9]{64}$/;
@@ -170,6 +171,19 @@ export default async function handler(request) {
         },
         410,
       );
+    }
+
+    // La risposta è già registrata e il token è consumato. Un errore email
+    // non deve far ripetere al cliente una decisione ormai salvata.
+    try {
+      const delivery = await notifyBookingProposalResponse({
+        supabaseUrl, serviceKey, tokenHash, decision,
+      });
+      if (!["accepted_by_provider", "disabled"].includes(delivery.status)) {
+        console.error("Risposta proposta salvata, notifica allo studio non verificata.", delivery.status);
+      }
+    } catch {
+      console.error("Risposta proposta salvata, invio notifica allo studio fallito.");
     }
 
     return json({
